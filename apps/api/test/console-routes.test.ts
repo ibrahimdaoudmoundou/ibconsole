@@ -1,0 +1,246 @@
+/**
+ * IBTech Console — parcours complet : catalogue public et demandes des vitrines, essai libre-service (structure créée
+ * dans le produit), espace client, renouvellement payé par Mobile Money, encaissement manuel, échéances (rappels,
+ * grâce, suspension), actions commerciales, communications, vue IBKeys par application et par entreprise, gardes.
+ * Base dédiée : <base>_routes. Produits, IBKeys, e-mails et opérateur de paiement sont simulés.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import request from 'supertest';
+import path from 'node:path';
+import pg from 'pg';
+
+process.env.CONSOLE_SECRET_MAITRE = 'secret-maitre-de-test-0123456789abcdef0123';
+const base = process.env.DATABASE_URL_TEST;
+const url = base?.replace(/\/[^/]+$/, '/ibconsole_routes');
+
+type Appel = { m: string; code: string; slug?: string; corps?: unknown };
+
+describe.skipIf(!base)('IBTech Console — parcours complet', () => {
+  let pool: pg.Pool;
+  let app: import('express').Express;
+  let pg2: pg.Pool;
+  const appels: Appel[] = [];
+  const envois: { canal: string; destinataires: unknown[]; objet: string }[] = [];
+  let produitEnPanne = false;
+  let statutOperateur: 'EN_ATTENTE' | 'REUSSI' = 'EN_ATTENTE';
+  const ibkeysActions: string[] = [];
+  const users: Record<string, { id: string; email: string; name: string; roles: string[] }> = {
+    ibrahim: { id: 'u-ibrahim', email: 'ibrahim@ibtech.click', name: 'Ibrahim', roles: ['ADMIN'] },
+    carla: { id: 'u-carla', email: 'carla@ibtech.click', name: 'Carla', roles: [] },
+    paul: { id: 'u-paul', email: 'paul@ecole-bonamoussadi.cm', name: 'Paul Ndjock', roles: [] },
+    eve: { id: 'u-eve', email: 'eve@autre.cm', name: 'Eve', roles: [] },
+  };
+  const h = (u: keyof typeof users, org = false) => ({ Authorization: `Bearer ${u}`, ...(org ? { 'X-Organisation': 'ibtech' } : {}) });
+  const jour = (n = 0) => new Date(Date.now() + 3600_000 + n * 86_400_000).toISOString().slice(0, 10);
+  const ids: Record<string, string> = {};
+
+  beforeAll(async () => {
+    const admin = new pg.Pool({ connectionString: base });
+    await admin.query('drop database if exists ibconsole_routes').catch(() => {});
+    await admin.query('create database ibconsole_routes');
+    await admin.end();
+    pool = new pg.Pool({ connectionString: url });
+    pg2 = pool;
+    const { drizzle } = await import('drizzle-orm/node-postgres');
+    const { migrate } = await import('drizzle-orm/node-postgres/migrator');
+    const schema = await import('../src/db/schema.js');
+    const db = drizzle(pool, { schema, casing: 'snake_case' });
+    await migrate(db, { migrationsFolder: path.resolve(import.meta.dirname, '../drizzle') });
+    const { definirClientProduits, ErreurProduit } = await import('../src/console/produits.js');
+    const membres: Record<string, { id: string; userId: string | null; email: string; nom: string | null; role: string; actif: boolean; createdAt: string }[]> = {};
+    definirClientProduits({
+      async creerStructure(p, s) {
+        appels.push({ m: 'creer', code: p.code, slug: s.slug, corps: s });
+        if (produitEnPanne) throw new ErreurProduit(504, `${p.code} ne répond pas`);
+        if (s.slug === 'deja-prise') throw new ErreurProduit(409, 'pris');
+        membres[s.slug] = [{ id: '00000000-0000-4000-8000-000000000001', userId: s.responsable.userId ?? null, email: s.responsable.email, nom: s.responsable.nom ?? null, role: 'DIRECTION', actif: true, createdAt: new Date().toISOString() }];
+        return { cree: true };
+      },
+      async majAbonnement(p, slug, a) { appels.push({ m: 'maj', code: p.code, slug, corps: a }); if (produitEnPanne) throw new ErreurProduit(504, 'panne'); },
+      async resume() { return { nom: 'x', membres: 1, abonnement: { statut: 'ACTIF', fin: jour(), formule: 'PRO', utilisateursMax: 15 } }; },
+      async roles() { return { personnel: ['DIRECTION', 'ECONOME', 'SECRETARIAT', 'ENSEIGNANT'], externes: ['PARENT'] }; },
+      async membres(_p, slug) { return membres[slug] ?? []; },
+      async inviter(_p, slug, m) { const x = { id: `00000000-0000-4000-8000-00000000000${(membres[slug]?.length ?? 0) + 1}`, userId: null, email: m.email, nom: m.nom ?? null, role: m.role, actif: true, createdAt: new Date().toISOString() }; (membres[slug] ??= []).push(x); return x; },
+      async modifierMembre(_p, slug, id, m) { const x = membres[slug]!.find((y) => y.id === id)!; Object.assign(x, m); return x; },
+    });
+    const { definirExpediteur } = await import('../src/console/messages.js');
+    definirExpediteur(async (e) => { envois.push({ canal: e.canal, destinataires: e.destinataires, objet: e.objet }); return e.canal === 'EMAIL' ? { envoyes: e.destinataires.filter((d) => d.email).length, echecs: e.destinataires.filter((d) => !d.email).length, liens: [] } : { envoyes: 0, echecs: 0, liens: e.destinataires.map((d) => ({ nom: String(d.nom), lien: `https://wa.me/237${String(d.telephone).replace(/\D/g, '').slice(-9)}` })) }; });
+    const { configurerFournisseur } = await import('../src/payments/index.js');
+    configurerFournisseur({ nom: 'test', async demander(d) { return { referenceExterne: `ext-${d.reference}`, statut: 'EN_ATTENTE' }; }, async statut() { return { statut: statutOperateur, montant: 1_000_000 }; }, signatureValide: () => true });
+    const { definirIbkeys } = await import('../src/console/identites.js');
+    definirIbkeys({
+      async applications() { return [{ id: 'c-school', clientId: 'ibschool', nom: 'IBSchool', type: 'spa', actif: true, adresse: 'https://school.ibtech.click', lien: 'https://ibkeys/x' }, { id: 'c-massa', clientId: 'massa', nom: 'Massa', type: 'spa', actif: true, adresse: null, lien: 'l' }]; },
+      async roles() { return ['DIRECTION', 'ECONOME']; },
+      async comptesApplication() { return [{ id: 'u-paul', identifiant: 'paul', email: users.paul!.email, nom: 'Paul', actif: true, emailVerifie: false, creeLe: null, lien: 'l', roles: ['DIRECTION'] }]; },
+      async compteParEmail(email) { return email === users.paul!.email ? { id: 'u-paul', identifiant: 'paul', email, nom: 'Paul', actif: true, emailVerifie: false, creeLe: null, lien: 'l' } : null; },
+      async detail(id) { return { id, identifiant: id, email: null, nom: id, actif: true, emailVerifie: false, creeLe: null, lien: `https://ibkeys/users/${id}`, doubleAuth: id === 'u-paul', cleSecurite: false, actionsRequises: [], sessions: [{ debut: '2026-12-14T08:00:00Z', derniere: '2026-12-14T09:00:00Z', ip: '1.2.3.4', applications: ['ibschool'] }], rolesParApplication: { ibschool: ['DIRECTION'] } }; },
+      async attribuerRole(u, a, r, x) { ibkeysActions.push(`${x ? '-' : '+'}${r}@${a}:${u}`); },
+      async activer(u, a) { ibkeysActions.push(`${a ? 'activer' : 'desactiver'}:${u}`); },
+      async reinitialiserDoubleAuth(u) { ibkeysActions.push(`2fa:${u}`); return 1; },
+      async deconnecter(u) { ibkeysActions.push(`logout:${u}`); },
+      async motDePasseProvisoire() { return 'Provisoire42'; },
+      async evenements() { return [{ date: '2026-12-14T09:00:00Z', type: 'LOGIN', application: 'ibschool', compte: 'paul', ip: '1.2.3.4', erreur: null }]; },
+    });
+    const { createApp } = await import('../src/app.js');
+    app = createApp({ db: db as never, verify: async (t) => users[t] ?? Promise.reject(new Error('jeton')) }) as never;
+  });
+  afterAll(async () => { await pool?.end(); });
+  beforeEach(() => { produitEnPanne = false; });
+
+  it('publie le catalogue (11 produits, 3 formules) et ouvre CORS aux vitrines', async () => {
+    const r = await request(app).get('/api/public/catalogue').set('Origin', 'https://hotel.ibtech.click');
+    expect(r.status).toBe(200);
+    expect(r.headers['access-control-allow-origin']).toBe('https://hotel.ibtech.click');
+    expect(r.body).toHaveLength(11);
+    const school = (await request(app).get('/api/public/catalogue/ibschool')).body;
+    expect(school.formules.map((f: { code: string }) => f.code)).toEqual(['ESSENTIEL', 'PRO', 'ENTREPRISE']);
+    expect(school).toMatchObject({ licence: 1_500_000, essaiJours: 30 });
+    expect((await request(app).get('/api/public/catalogue').set('Origin', 'https://pirate.example')).headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('enregistre les demandes des vitrines (et ignore les robots)', async () => {
+    const r = await request(app).post('/api/public/demandes').send({ type: 'LICENCE', produit: 'ibhotel', nom: 'Marie Ekane', organisation: 'Hôtel La Falaise', telephone: '699 11 22 33', message: 'Installation sur notre serveur' });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(r.body.numero).toMatch(/^DEM-\d{4}-00001$/);
+    expect((await request(app).post('/api/public/demandes').send({ type: 'DEMO', nom: 'Robot', telephone: '600000000', site: 'spam' })).status).toBe(400);
+  });
+
+  it('ouvre un essai libre-service et crée l’établissement dans le produit', async () => {
+    const corps = { produit: 'ibschool', formule: 'PRO', etablissement: 'Collège Bonamoussadi', slug: 'college-bonamoussadi', ville: 'Douala', telephone: '677 88 99 00', client: { type: 'ECOLE' } };
+    produitEnPanne = true;
+    expect((await request(app).post('/api/compte/essai').set(h('paul')).send(corps)).status).toBe(502);
+    produitEnPanne = false;
+    const r = await request(app).post('/api/compte/essai').set(h('paul')).send(corps);
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(r.body.abonnement).toMatchObject({ statut: 'ESSAI', fin: jour(30), slug: 'college-bonamoussadi' });
+    expect(r.body.produit.adresse).toBe('https://school.ibtech.click');
+    const creer = appels.filter((a) => a.m === 'creer').at(-1)!;
+    expect(creer.corps).toMatchObject({ responsable: { userId: 'u-paul', email: users.paul!.email }, abonnement: { statut: 'ESSAI', formule: 'PRO', utilisateursMax: 15 } });
+    ids.ab = r.body.abonnement.id;
+    ids.client = r.body.clientId;
+    expect((await request(app).post('/api/compte/essai').set(h('paul')).send({ ...corps, slug: 'college-bis' })).status).toBe(409);
+    expect((await request(app).post('/api/compte/essai').set(h('eve')).send({ ...corps, slug: 'college-bonamoussadi' })).status).toBe(409);
+    expect((await request(app).post('/api/compte/essai').set(h('eve')).send({ ...corps, slug: 'deja-prise' })).status).toBe(409);
+    expect(envois.find((e) => e.objet === 'Bienvenue sur IBSchool')).toBeTruthy();
+  });
+
+  it('donne à chaque client son espace, et rien de plus', async () => {
+    const moi = (await request(app).get('/api/compte').set(h('paul'))).body;
+    expect(moi.clients).toHaveLength(1);
+    expect(moi.abonnements[0]).toMatchObject({ produit: 'IBSchool', formule: 'Pro', statut: 'ESSAI' });
+    expect(moi.catalogue).toHaveLength(11);
+    expect((await request(app).get('/api/compte').set(h('eve'))).body.abonnements).toHaveLength(0);
+    expect((await request(app).post(`/api/compte/abonnements/${ids.ab}/renouveler`).set(h('eve')).send({ cycle: 'MENSUEL' })).status).toBe(404);
+  });
+
+  it('renouvelle à l’année par Mobile Money : période prolongée, produit à jour, message envoyé', async () => {
+    const f = await request(app).post(`/api/compte/abonnements/${ids.ab}/renouveler`).set(h('paul')).send({ cycle: 'ANNUEL' });
+    expect(f.status, JSON.stringify(f.body)).toBe(201);
+    expect(f.body).toMatchObject({ montant: 350_000, periodeMois: 12, statut: 'EMISE' });
+    // Changement de formule par son code : la facture ouverte est réutilisée et recalculée
+    const essentiel = await request(app).post(`/api/compte/abonnements/${ids.ab}/renouveler`).set(h('paul')).send({ cycle: 'ANNUEL', formule: 'ESSENTIEL' });
+    expect(essentiel.body).toMatchObject({ id: f.body.id, montant: 150_000 });
+    expect((await request(app).post(`/api/compte/abonnements/${ids.ab}/renouveler`).set(h('paul')).send({ cycle: 'ANNUEL', formule: 'ILLIMITE' })).status).toBe(400);
+    const encore = await request(app).post(`/api/compte/abonnements/${ids.ab}/renouveler`).set(h('paul')).send({ cycle: 'ANNUEL', formule: 'PRO' });
+    expect(encore.body).toMatchObject({ id: f.body.id, montant: 350_000 }); // une seule facture ouverte
+    ids.facture = f.body.id;
+    expect((await request(app).post(`/api/compte/factures/${f.body.id}/payer`).set(h('paul')).send({ methode: 'MTN_MOMO', telephone: '0123' })).status).toBe(400);
+    const p = await request(app).post(`/api/compte/factures/${f.body.id}/payer`).set(h('paul')).send({ methode: 'MTN_MOMO', telephone: '677 88 99 00' });
+    expect(p.status, JSON.stringify(p.body)).toBe(201);
+    expect((await request(app).get(`/api/compte/paiements/${p.body.paiementId}`).set(h('paul'))).body.statut).toBe('EN_ATTENTE');
+    statutOperateur = 'REUSSI';
+    expect((await request(app).get(`/api/compte/paiements/${p.body.paiementId}`).set(h('paul'))).body.statut).toBe('REUSSI');
+    expect((await request(app).get(`/api/compte/paiements/${p.body.paiementId}`).set(h('paul'))).body.statut).toBe('REUSSI'); // idempotent
+    const moi = (await request(app).get('/api/compte').set(h('paul'))).body;
+    const finEssai = jour(30);
+    const [a, m, j] = finEssai.split('-').map(Number) as [number, number, number];
+    expect(moi.abonnements[0]).toMatchObject({ statut: 'ACTIF', fin: `${a + 1}-${String(m).padStart(2, '0')}-${String(j).padStart(2, '0')}` });
+    expect(moi.factures[0]).toMatchObject({ statut: 'PAYEE' });
+    expect(appels.filter((x) => x.m === 'maj').at(-1)!.corps).toMatchObject({ statut: 'ACTIF' });
+    const pdf = await request(app).get(`/api/compte/factures/${f.body.id}/pdf`).set(h('paul')).buffer(true).parse((res, cb) => { const b: Buffer[] = []; res.on('data', (c: Buffer) => b.push(c)); res.on('end', () => cb(null, Buffer.concat(b))); });
+    expect((pdf.body as Buffer).subarray(0, 4).toString()).toBe('%PDF');
+    expect(envois.some((e) => e.objet.startsWith('Paiement reçu'))).toBe(true);
+  });
+
+  it('donne au personnel IBTech le tableau de bord et les actions commerciales', async () => {
+    await request(app).post('/api/equipe').set(h('ibrahim', true)).send({ email: users.carla!.email, role: 'COMPTABLE' }).expect(201);
+    await request(app).get('/api/me').set(h('carla'));
+    const t = (await request(app).get('/api/cs/tableau').set(h('ibrahim', true))).body;
+    expect(t).toMatchObject({ mrr: 29_167, arr: 350_004, parStatut: { ACTIF: 1, ESSAI: 0 }, clients: 1 });
+    expect(t.produits[0]).toMatchObject({ produit: 'IBSchool', actifs: 1, mrr: 29_167 });
+    expect(t.demandes).toHaveLength(1);
+    expect((await request(app).post(`/api/cs/abonnements/${ids.ab}/suspendre`).set(h('carla', true)).send({ motif: 'test' })).status).toBe(403);
+    const s = await request(app).post(`/api/cs/abonnements/${ids.ab}/suspendre`).set(h('ibrahim', true)).send({ motif: 'Litige en cours' });
+    expect(s.body).toMatchObject({ statut: 'SUSPENDU', synchronise: true });
+    expect((await request(app).post(`/api/cs/abonnements/${ids.ab}/reactiver`).set(h('ibrahim', true)).send({})).body.statut).toBe('ACTIF');
+    const formules = (await request(app).get('/api/e/Formule?pageSize=100').set(h('ibrahim', true))).body.data as { id: string; code: string; produitId: string; nom: string }[];
+    const entreprise = formules.find((f) => f.code === 'ENTREPRISE' && f.produitId === (s.body.produitId as string))!;
+    expect((await request(app).post(`/api/cs/abonnements/${ids.ab}/formule`).set(h('ibrahim', true)).send({ formuleId: entreprise.id })).body.formuleId).toBe(entreprise.id);
+    expect(appels.filter((x) => x.m === 'maj').at(-1)!.corps).toMatchObject({ formule: 'ENTREPRISE', utilisateursMax: null });
+    // Facture manuelle (virement) : encaissée par la comptable
+    const f2 = await request(app).post(`/api/cs/abonnements/${ids.ab}/facturer`).set(h('carla', true)).send({ cycle: 'MENSUEL' });
+    expect(f2.status).toBe(201);
+    const e = await request(app).post(`/api/cs/factures/${f2.body.id}/encaisser`).set(h('carla', true)).send({ methode: 'VIREMENT', montant: f2.body.montant, reference: 'VIR-889' });
+    expect(e.status, JSON.stringify(e.body)).toBe(201);
+    expect(e.body.facture.statut).toBe('PAYEE');
+  });
+
+  it('passe les échéances : rappel, grâce, puis lecture seule', async () => {
+    await pg2.query('update abonnement set fin = $1 where id = $2', [jour(7), ids.ab]);
+    let b = (await request(app).post('/api/cs/echeances').set(h('ibrahim', true))).body;
+    expect(b.rappels).toBe(1);
+    b = (await request(app).post('/api/cs/echeances').set(h('ibrahim', true))).body;
+    expect(b.rappels).toBe(0); // une seule fois
+    await pg2.query('update abonnement set fin = $1 where id = $2', [jour(-3), ids.ab]);
+    expect((await request(app).post('/api/cs/echeances').set(h('ibrahim', true))).body.changes).toBe(1);
+    expect(appels.filter((x) => x.m === 'maj').at(-1)!.corps).toMatchObject({ statut: 'EN_RETARD' });
+    await pg2.query('update abonnement set fin = $1 where id = $2', [jour(-8), ids.ab]);
+    await request(app).post('/api/cs/echeances').set(h('ibrahim', true)).expect(200);
+    expect(appels.filter((x) => x.m === 'maj').at(-1)!.corps).toMatchObject({ statut: 'SUSPENDU' });
+    expect(envois.some((x) => x.objet.includes('lecture seule'))).toBe(true);
+    const p = await request(app).post(`/api/cs/abonnements/${ids.ab}/prolonger`).set(h('ibrahim', true)).send({ jours: 15, motif: 'Geste commercial' });
+    expect(p.body).toMatchObject({ statut: 'ACTIF', fin: jour(15) });
+  });
+
+  it('envoie les communications ciblées', async () => {
+    const m = await request(app).post('/api/e/Communication').set(h('ibrahim', true)).send({ objet: 'Nouveautés IBSchool', canal: 'EMAIL', cible: 'PRODUIT', produitId: (await request(app).get(`/api/cs/clients/${ids.client}`).set(h('ibrahim', true))).body.abonnements[0].produitId, corps: 'Les bulletins arrivent.', automatique: 'NON', statut: 'ENVOYE' });
+    expect(m.status, JSON.stringify(m.body)).toBe(201);
+    expect(m.body.statut).toBe('BROUILLON');
+    const r = await request(app).post(`/api/cs/communications/${m.body.id}/envoyer`).set(h('ibrahim', true));
+    expect(r.body).toMatchObject({ statut: 'ENVOYE', envoyes: 1, total: 1 });
+    expect((await request(app).post(`/api/cs/communications/${m.body.id}/envoyer`).set(h('ibrahim', true))).status).toBe(409);
+    const w = await request(app).post('/api/e/Communication').set(h('ibrahim', true)).send({ objet: 'Rappel', canal: 'WHATSAPP', cible: 'TOUS', corps: 'Bonjour', automatique: 'NON', statut: 'BROUILLON' });
+    const rw = await request(app).post(`/api/cs/communications/${w.body.id}/envoyer`).set(h('ibrahim', true));
+    expect(rw.body.liens[0].lien).toMatch(/^https:\/\/wa\.me\/2376/);
+    const fiche = (await request(app).get(`/api/cs/clients/${ids.client}`).set(h('ibrahim', true))).body;
+    expect(fiche.communications.length).toBeGreaterThanOrEqual(4); // bienvenue, paiement ×2, rappel, suspension…
+  });
+
+  it('montre et pilote IBKeys par application et par entreprise', async () => {
+    const apps = (await request(app).get('/api/cs/identites/applications').set(h('ibrahim', true))).body;
+    expect(apps.find((a: { clientId: string }) => a.clientId === 'ibschool').produit).toMatchObject({ nom: 'IBSchool', abonnements: 1 });
+    expect(apps.find((a: { clientId: string }) => a.clientId === 'massa').produit).toBeNull();
+    const detail = (await request(app).get('/api/cs/identites/applications/ibschool').set(h('ibrahim', true))).body;
+    expect(detail.comptes[0]).toMatchObject({ identifiant: 'paul', roles: ['DIRECTION'] });
+    const vue = (await request(app).get(`/api/cs/identites/abonnements/${ids.ab}`).set(h('ibrahim', true))).body;
+    expect(vue.membres[0]).toMatchObject({ email: users.paul!.email, role: 'DIRECTION', compte: { doubleAuth: true, rolesApplication: ['DIRECTION'] } });
+    expect(vue.roles.personnel).toContain('ECONOME');
+    await request(app).post(`/api/cs/identites/abonnements/${ids.ab}/membres`).set(h('ibrahim', true)).send({ email: 'econome@college.cm', role: 'ECONOME' }).expect(201);
+    expect((await request(app).post('/api/cs/identites/comptes/00000000-0000-4000-8000-0000000000aa/reinitialiser-2fa').set(h('carla', true))).status).toBe(403);
+    const mdp = await request(app).post('/api/cs/identites/comptes/00000000-0000-4000-8000-0000000000aa/mot-de-passe').set(h('ibrahim', true));
+    expect(mdp.body.motDePasse).toBe('Provisoire42');
+    await request(app).post('/api/cs/identites/comptes/00000000-0000-4000-8000-0000000000aa/roles').set(h('ibrahim', true)).send({ application: 'ibschool', role: 'ECONOME' }).expect(200);
+    expect(ibkeysActions).toEqual(['+ECONOME@ibschool:00000000-0000-4000-8000-0000000000aa']);
+    const t = await request(app).post(`/api/cs/clients/${ids.client}/titulaire`).set(h('ibrahim', true)).send({ email: users.paul!.email });
+    expect(t.body).toMatchObject({ ok: true, compte: 'paul' });
+  });
+
+  it('protège le cycle de vie par les gardes', async () => {
+    const ab = (await request(app).get(`/api/e/Abonnement/${ids.ab}`).set(h('ibrahim', true))).body;
+    expect((await request(app).patch(`/api/e/Abonnement/${ids.ab}`).set(h('ibrahim', true)).send({ statut: 'ACTIF', fin: '2099-01-01' })).status).toBe(409);
+    expect((await request(app).patch(`/api/e/Abonnement/${ids.ab}`).set(h('ibrahim', true)).send({ etablissement: `${ab.etablissement} (Douala)` })).status).toBe(200);
+    expect((await request(app).post('/api/e/Client').set(h('ibrahim', true)).send({ nom: 'Pirate', proprietaireId: 'u-eve' })).status).toBe(400);
+    expect((await request(app).patch(`/api/e/Facture/${ids.facture}`).set(h('ibrahim', true)).send({ statut: 'ANNULEE' })).status).toBe(409);
+    expect((await request(app).delete(`/api/e/Abonnement/${ids.ab}`).set(h('ibrahim', true))).status).toBe(409);
+  });
+});

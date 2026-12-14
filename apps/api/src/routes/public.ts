@@ -1,0 +1,71 @@
+/**
+ * IBTech Console — routes publiques (sans connexion), montées sous /api/public :
+ *   GET  /catalogue · GET /catalogue/:code   produits, formules et licences (vitrines des produits, page d'accueil)
+ *   POST /demandes                           démo, achat de licence, sur-mesure, contact (depuis les vitrines)
+ *   POST /paiements/notchpay                 notifications NotchPay (signature vérifiée, statut relu chez l'opérateur)
+ * Les vitrines sont sur d'autres sous-domaines de ibtech.click : CORS ouvert à *.ibtech.click pour ces routes.
+ */
+import { Router } from 'express';
+import cors from 'cors';
+import rateLimit from 'express-rate-limit';
+import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import type { Db } from '../db/client.js';
+import { tDemande, tProduit } from '../db/schema.js';
+import { logger } from '../lib/logger.js';
+import { nextNumber } from '../lib/numbering.js';
+import { fournisseurPaiement } from '../payments/index.js';
+import { assurerCatalogue, cataloguePublic, orgIbtech } from '../console/service.js';
+import { paiementDepuisNotification, verifierPaiement } from '../console/paiements.js';
+import { HttpError } from '../lib/http.js';
+
+const ORIGINES = /^https:\/\/([a-z0-9-]+\.)*ibtech\.click$|^http:\/\/localhost(:\d+)?$/;
+
+export function publicRouter(db: Db) {
+  const r = Router();
+  r.use(['/catalogue', '/demandes'], cors({ origin: (o, cb) => cb(null, !o || ORIGINES.test(o)), methods: ['GET', 'POST'], maxAge: 86400 }));
+
+  r.get('/catalogue', async (_req, res) => {
+    const org = await orgIbtech(db);
+    await assurerCatalogue(db, org.id);
+    res.set('Cache-Control', 'public, max-age=300').json(await cataloguePublic(db, org.id));
+  });
+  r.get('/catalogue/:code', async (req, res) => {
+    const org = await orgIbtech(db);
+    await assurerCatalogue(db, org.id);
+    const [p] = await cataloguePublic(db, org.id, String(req.params.code));
+    if (!p) throw new HttpError(404, 'Produit inconnu');
+    res.set('Cache-Control', 'public, max-age=300').json(p);
+  });
+
+  r.post('/demandes', rateLimit({ windowMs: 3_600_000, limit: 10, standardHeaders: 'draft-8', legacyHeaders: false }), async (req, res) => {
+    const b = z.object({
+      type: z.enum(['DEMO', 'LICENCE', 'SUR_MESURE', 'CONTACT', 'ESSAI']),
+      produit: z.string().max(40).optional(),
+      nom: z.string().trim().min(2).max(160),
+      organisation: z.string().trim().max(160).optional(),
+      telephone: z.string().trim().min(8).max(32),
+      email: z.email().max(255).optional(),
+      ville: z.string().trim().max(120).optional(),
+      message: z.string().trim().max(4000).optional(),
+      site: z.string().max(0).optional(), // champ piège : rempli par les robots
+    }).parse(req.body);
+    const org = await orgIbtech(db);
+    await assurerCatalogue(db, org.id);
+    const [p] = b.produit ? await db.select({ id: tProduit.id }).from(tProduit).where(and(eq(tProduit.organisationId, org.id), eq(tProduit.code, b.produit))) : [];
+    const numero = await nextNumber(db, org.id, 'Demande.numero', 'DEM');
+    await db.insert(tDemande).values({ organisationId: org.id, createdBy: 'vitrine', numero, type: b.type, produitId: p?.id ?? null, nom: b.nom, organisation: b.organisation ?? null, telephone: b.telephone, email: b.email ?? null, ville: b.ville ?? null, message: b.message ?? null, statut: 'NOUVELLE' });
+    res.status(201).json({ numero });
+  });
+
+  r.post('/paiements/notchpay', async (req, res) => {
+    const f = fournisseurPaiement();
+    if (!f || !req.rawBody || !f.signatureValide(req.rawBody, req.headers)) return res.status(401).json({ error: 'Signature invalide' });
+    const d = ((req.body as { data?: Record<string, unknown> }).data ?? {});
+    const p = await paiementDepuisNotification(db, [d.reference, d.merchant_reference, d.trxref, d.id].map((x) => (typeof x === 'string' ? x : '')));
+    if (!p) { logger.warn('Notification de paiement sans paiement correspondant'); return res.json({ ok: true }); }
+    res.json({ ok: true, ...(await verifierPaiement(db, p.organisationId, p.id)) });
+  });
+
+  return r;
+}

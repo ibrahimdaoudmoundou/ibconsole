@@ -1,0 +1,51 @@
+
+/*
+ * Charte par défaut des produits IBTech (régénérée). Chaque produit la redéfinit dans theme.css
+ * (fichier conservé) selon sa direction artistique : couleurs, polices, rayons.
+ * Les noms sont des rôles : navy = encre/primaire, teal = accent, amber = attention, mist = fond, pale = fond tonal.
+ */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --color-navy-950: #0c1a2c;
+  --color-navy-900: #12253d;
+  --color-navy: #1f3a5f;
+  --color-navy-300: #9fb4cc;
+  --color-teal: #0e9f8e;
+  --color-teal-600: #0b8577;
+  --color-teal-300: #4fd1c0;
+  --color-teal-50: #e3f6f3;
+  --color-amber: #f5a623;
+  --color-amber-50: #fef4e1;
+  --color-danger: #c2410c;
+  --color-ink: #2b2f36;
+  --color-ink-soft: #55606e;
+  --color-line: #d6e2ec;
+  --color-mist: #f5f8fb;
+  --color-pale: #eaf2f8;
+  --color-field: #94a3b8;
+  --radius-card: 1.25rem;
+  --radius-control: 0.75rem;
+  --radius-chip: 9999px;
+}
+
+@layer base {
+  html { @apply bg-mist text-ink antialiased; }
+  h1, h2, h3 { @apply font-display tracking-tight text-navy-950; }
+  :focus-visible { @apply outline-none ring-3 ring-teal/40; }
+  ::selection { background: color-mix(in oklab, var(--color-teal) 22%, white); color: var(--color-navy-950); }
+  html { caret-color: var(--color-teal); accent-color: var(--color-teal); scrollbar-color: var(--color-line) transparent; color-scheme: light; }
+  a { text-underline-offset: 0.2em; text-decoration-thickness: from-font; }
+  .tabular-nums { font-variant-numeric: tabular-nums; }
+}
+
+/* Tailwind v4 : les composants réutilisables sont déclarés comme utilitaires */
+@utility card { @apply rounded-[var(--radius-card)] border border-line bg-white; }
+@utility btn { @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] px-4 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50; }
+@utility btn-primary { @apply btn bg-navy text-white hover:bg-navy-900; }
+@utility btn-accent { @apply btn bg-teal text-white hover:bg-teal-600; }
+@utility btn-ghost { @apply btn text-navy hover:bg-pale; }
+@utility btn-danger { @apply btn text-danger hover:bg-orange-50; }
+@utility input { @apply w-full rounded-[var(--radius-control)] border border-[var(--color-field)] bg-white px-3.5 py-2.5 text-sm placeholder:text-ink-soft/60 focus:border-teal; }
+@utility label { @apply mb-1.5 block text-sm font-medium text-ink; }
+@utility chip { @apply inline-flex items-center rounded-[var(--radius-chip)] bg-pale px-2.5 py-0.5 text-xs font-medium text-navy; }

@@ -1,0 +1,4 @@
+@import "tailwindcss";
+/* Charte commune (régénérée), puis direction artistique du produit (theme.css, conservé) */
+@import "./charte.css";
+@import "./theme.css";

@@ -1,0 +1,12 @@
+# Base de données locale pour le développement : docker compose up -d
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ibtech
+      POSTGRES_PASSWORD: ibtech
+      POSTGRES_DB: ibconsole
+    ports: ["5432:5432"]
+    volumes: [db:/var/lib/postgresql/data]
+volumes:
+  db:

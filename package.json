@@ -1,0 +1,21 @@
+{
+  "name": "ibconsole",
+  "private": true,
+  "version": "0.1.0",
+  "description": "IBTech Console \u2014 Produits, clients, abonnements, licences et paiements des applications IBTech.",
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@10.18.0",
+  "engines": {
+    "node": ">=22 <25"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter ./apps/* dev",
+    "build": "pnpm --filter @ibconsole/shared build && pnpm --filter @ibconsole/web build && pnpm --filter @ibconsole/api build",
+    "start": "pnpm --filter @ibconsole/api start",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "db:generate": "pnpm --filter @ibconsole/api db:generate",
+    "db:migrate": "pnpm --filter @ibconsole/api db:migrate",
+    "db:seed": "pnpm --filter @ibconsole/api db:seed"
+  }
+}

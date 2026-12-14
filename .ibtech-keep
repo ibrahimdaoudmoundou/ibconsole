@@ -1,0 +1,2 @@
+# Fichiers personnalisés à ne pas écraser lors d’une régénération (un chemin par ligne)
+apps/web/index.html

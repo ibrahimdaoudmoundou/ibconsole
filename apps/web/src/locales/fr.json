@@ -1,0 +1,67 @@
+{
+  "app": {
+    "tagline": "Produits, clients, abonnements, licences et paiements des applications IBTech.",
+    "by": "par IBTech"
+  },
+  "nav": {
+    "dashboard": "Tableau de bord",
+    "team": "Équipe",
+    "logout": "Se déconnecter",
+    "menu": "Menu",
+    "switchOrg": "Changer de structure"
+  },
+  "common": {
+    "new": "Nouveau",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "delete": "Supprimer",
+    "edit": "Modifier",
+    "search": "Rechercher…",
+    "loading": "Chargement…",
+    "empty": "Aucun enregistrement pour l'instant.",
+    "required": "obligatoire",
+    "yes": "Oui",
+    "no": "Non",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "of": "sur",
+    "results": "résultats",
+    "confirmDelete": "Supprimer définitivement cet enregistrement ?",
+    "saved": "Enregistré",
+    "error": "Une erreur est survenue",
+    "back": "Retour",
+    "choose": "— Choisir —",
+    "auto": "Automatique si vide"
+  },
+  "dashboard": {
+    "hello": "Bonjour {{name}}",
+    "summary": "Voici l'état de {{org}} aujourd'hui.",
+    "recent": "Activité récente",
+    "noActivity": "Pas encore d'activité."
+  },
+  "team": {
+    "title": "Équipe",
+    "invite": "Inviter",
+    "email": "E-mail",
+    "name": "Nom",
+    "role": "Rôle",
+    "active": "Actif",
+    "pending": "Invitation en attente",
+    "hint": "La personne doit avoir un compte IBKeys avec cet e-mail ; l'accès est rattaché à sa première connexion."
+  },
+  "onboarding": {
+    "title": "Créer votre structure",
+    "lead": "Une structure regroupe vos équipes et vos données. Vous pourrez en ajouter d'autres plus tard.",
+    "name": "Nom de la structure",
+    "slug": "Identifiant (pour l'adresse)",
+    "city": "Ville",
+    "phone": "Téléphone",
+    "submit": "Créer",
+    "noAccess": "Vous n'êtes rattaché à aucune structure. Demandez une invitation à votre responsable."
+  },
+  "notFound": "Page introuvable",
+  "acces": {
+    "titre": "Accès réservé",
+    "texte": "Ces données sont réservées à certains rôles de l’établissement (par exemple le dossier clinique au personnel soignant). Demandez à la direction si vous en avez besoin."
+  }
+}

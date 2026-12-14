@@ -1,0 +1,67 @@
+{
+  "app": {
+    "tagline": "Products, customers, subscriptions, licences and payments for IBTech applications.",
+    "by": "by IBTech"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "team": "Team",
+    "logout": "Sign out",
+    "menu": "Menu",
+    "switchOrg": "Switch organisation"
+  },
+  "common": {
+    "new": "New",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "search": "Search…",
+    "loading": "Loading…",
+    "empty": "No records yet.",
+    "required": "required",
+    "yes": "Yes",
+    "no": "No",
+    "previous": "Previous",
+    "next": "Next",
+    "of": "of",
+    "results": "results",
+    "confirmDelete": "Permanently delete this record?",
+    "saved": "Saved",
+    "error": "Something went wrong",
+    "back": "Back",
+    "choose": "— Select —",
+    "auto": "Automatic if left empty"
+  },
+  "dashboard": {
+    "hello": "Hello {{name}}",
+    "summary": "Here is where {{org}} stands today.",
+    "recent": "Recent activity",
+    "noActivity": "No activity yet."
+  },
+  "team": {
+    "title": "Team",
+    "invite": "Invite",
+    "email": "Email",
+    "name": "Name",
+    "role": "Role",
+    "active": "Active",
+    "pending": "Invitation pending",
+    "hint": "The person needs an IBKeys account with this email; access is linked on their first sign-in."
+  },
+  "onboarding": {
+    "title": "Create your organisation",
+    "lead": "An organisation groups your teams and data. You can add more later.",
+    "name": "Organisation name",
+    "slug": "Identifier (used in the address)",
+    "city": "City",
+    "phone": "Phone",
+    "submit": "Create",
+    "noAccess": "You are not linked to any organisation yet. Ask your manager for an invitation."
+  },
+  "notFound": "Page not found",
+  "acces": {
+    "titre": "Restricted access",
+    "texte": "This data is restricted to certain roles (for example, clinical records to care staff). Ask management if you need access."
+  }
+}

@@ -1,0 +1,30 @@
+# Blueprint Render : un service web (API + front servi par l'API) et une base PostgreSQL.
+services:
+  - type: web
+    name: ibconsole-demo
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
+    startCommand: pnpm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromDatabase: { name: ibconsole-db, property: connectionString }
+      - key: IBKEYS_ISSUER
+        value: https://ibkeys.ibtech.click/realms/ibkeys
+      - key: IBKEYS_CLIENT_ID
+        value: ibconsole
+      - key: VITE_IBKEYS_URL
+        value: https://ibkeys.ibtech.click
+      - key: VITE_IBKEYS_REALM
+        value: ibkeys
+      - key: VITE_IBKEYS_CLIENT_ID
+        value: ibconsole
+databases:
+  - name: ibconsole-db
+    plan: free
+    region: frankfurt
+    databaseName: ibconsole

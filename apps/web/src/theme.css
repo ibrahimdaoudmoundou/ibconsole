@@ -1,0 +1,76 @@
+/*
+ * IBTech Console — direction « Registre comptable » (voir DIRECTION.md). Fichier conservé par le générateur.
+ * Le grand livre d'IBTech : lignes réglées, montants alignés en chiffres tabulaires, rouge pour le négatif,
+ * totaux soulignés deux fois. Coins nets (0-2 px), barre latérale vert-noir, boutons à contour épais.
+ * Contrastes mesurés (fond 0.975 0.012 150) : encre 15.2, atténué 6.6, vert 7.5, rouge 5.7 ; blanc sur vert 7.8 ;
+ * texte clair sur barre latérale 14.0, atténué sur barre 7.3 ; atténué sur blanc 7.0.
+ */
+@font-face { font-family: "Libre Caslon Text"; font-style: normal; font-display: swap; font-weight: 400; src: url("/fonts/libre-caslon-text-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Libre Caslon Text"; font-style: normal; font-display: swap; font-weight: 700; src: url("/fonts/libre-caslon-text-latin-700-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Libre Caslon Text"; font-style: normal; font-display: swap; font-weight: 700; src: url("/fonts/libre-caslon-text-latin-ext-700-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Hanken Grotesk"; font-style: normal; font-display: swap; font-weight: 100 900; src: url("/fonts/hanken-grotesk-latin-wght-normal.woff2") format("woff2-variations"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Hanken Grotesk"; font-style: normal; font-display: swap; font-weight: 100 900; src: url("/fonts/hanken-grotesk-latin-ext-wght-normal.woff2") format("woff2-variations"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Sometype Mono"; font-style: normal; font-display: swap; font-weight: 400; src: url("/fonts/sometype-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Sometype Mono"; font-style: normal; font-display: swap; font-weight: 700; src: url("/fonts/sometype-mono-latin-700-normal.woff2") format("woff2"); }
+
+@theme {
+  --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Libre Caslon Text", ui-serif, Georgia, serif;
+  --font-mono: "Sometype Mono", ui-monospace, monospace;
+  /* rôles : navy = encre et barre latérale (vert-noir du grand livre), teal = vert de registre, danger = rouge du négatif */
+  --color-navy-950: oklch(0.21 0.03 160);
+  --color-navy-900: oklch(0.26 0.035 160);
+  --color-navy: oklch(0.34 0.06 160);
+  --color-navy-300: oklch(0.72 0.06 155);
+  --color-teal: oklch(0.42 0.1 160);
+  --color-teal-600: oklch(0.37 0.1 160);
+  --color-teal-300: oklch(0.8 0.1 155);
+  --color-teal-50: oklch(0.95 0.03 155);
+  --color-amber: oklch(0.62 0.14 70);
+  --color-amber-50: oklch(0.96 0.04 85);
+  --color-danger: oklch(0.52 0.19 27);
+  --color-rouge-50: oklch(0.95 0.03 27);
+  --color-ink: oklch(0.24 0.03 160);
+  --color-ink-soft: oklch(0.46 0.03 160);
+  --color-line: oklch(0.88 0.02 150);
+  --color-regle: oklch(0.82 0.05 150);
+  --color-field: oklch(0.62 0.03 150);
+  --color-mist: oklch(0.975 0.012 150);
+  --color-surface: oklch(0.995 0.004 150);
+  --color-pale: oklch(0.945 0.018 150);
+  --radius-card: 2px;
+  --radius-control: 2px;
+  --radius-chip: 2px;
+}
+
+@layer base {
+  h1, h2, h3 { font-weight: 700; letter-spacing: -0.005em; text-wrap: balance; }
+  p { text-wrap: pretty; }
+  ::selection { background: oklch(0.8 0.1 155); color: oklch(0.21 0.03 160); }
+  :focus-visible { outline: 2px solid oklch(0.42 0.1 160); outline-offset: 2px; }
+  html { accent-color: oklch(0.42 0.1 160); }
+}
+
+/* Boutons à contour épais ; l'action principale est pleine (hors couche : prend le pas sur la charte) */
+.btn-primary, .btn-accent { background-color: var(--color-teal); color: #fff; border: 2px solid var(--color-teal); }
+.btn-primary:hover:not(:disabled), .btn-accent:hover:not(:disabled) { background-color: var(--color-teal-600); border-color: var(--color-teal-600); }
+.btn-ghost { border: 2px solid var(--color-navy-950); color: var(--color-navy-950); background: transparent; }
+.btn-ghost:hover:not(:disabled) { background-color: var(--color-pale); }
+
+/* Montants : chiffres tabulaires mono, alignés à droite ; le négatif en rouge avec son signe */
+@utility montant { @apply font-mono tabular-nums tracking-tight; }
+/* Total : double trait sous le montant, comme au bas d'une page du grand livre */
+@utility total-double { border-bottom: 3px double currentColor; padding-bottom: 1px; }
+/* Ligne de registre : filet vert pâle sous chaque ligne */
+@utility regle { border-bottom: 1px solid var(--color-regle); }
+/* En-tête de colonne en petites capitales (assumé : colonnes du grand livre) */
+@utility colonne { @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-soft; }
+
+/* Le total se trace : le double trait se dessine sous le montant à l'arrivée du tableau de bord */
+@keyframes trait { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.total-trace { position: relative; }
+.total-trace::after { content: ""; position: absolute; left: 0; right: 0; bottom: -4px; height: 4px; border-top: 1px solid currentColor; border-bottom: 1px solid currentColor; animation: trait 420ms cubic-bezier(0.2, 0.8, 0.2, 1) 120ms both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}
