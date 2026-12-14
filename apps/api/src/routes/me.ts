@@ -25,7 +25,7 @@ export function meRouter(db: Db) {
     const orgs = user.roles.includes(PLATFORM_ADMIN)
       ? (await db.select().from(organisations).orderBy(organisations.nom)).map((o) => ({ ...o, role: PLATFORM_ADMIN }))
       : await db
-          .select({ id: organisations.id, slug: organisations.slug, nom: organisations.nom, ville: organisations.ville, devise: organisations.devise, langue: organisations.langue, actif: organisations.actif, createdAt: organisations.createdAt, telephone: organisations.telephone, abonnementStatut: organisations.abonnementStatut, abonnementFin: organisations.abonnementFin, abonnementFormule: organisations.abonnementFormule, utilisateursMax: organisations.utilisateursMax, role: membres.role })
+          .select({ id: organisations.id, slug: organisations.slug, nom: organisations.nom, ville: organisations.ville, devise: organisations.devise, langue: organisations.langue, actif: organisations.actif, createdAt: organisations.createdAt, telephone: organisations.telephone, sigle: organisations.sigle, logo: organisations.logo, couleur: organisations.couleur, abonnementStatut: organisations.abonnementStatut, abonnementFin: organisations.abonnementFin, abonnementFormule: organisations.abonnementFormule, utilisateursMax: organisations.utilisateursMax, role: membres.role })
           .from(membres)
           .innerJoin(organisations, eq(membres.organisationId, organisations.id))
           .where(and(eq(membres.userId, user.id), eq(membres.actif, true), eq(organisations.actif, true)))

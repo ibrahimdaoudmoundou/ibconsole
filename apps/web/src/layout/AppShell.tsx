@@ -3,13 +3,14 @@ import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { BandeauAbonnement } from '../components/Abonnement';
 import { useTranslation } from 'react-i18next';
-import { LayoutDashboard, LogOut, Menu, Users, X } from 'lucide-react';
+import { Building2, LayoutDashboard, LogOut, Menu, Users, X } from 'lucide-react';
 import { peutLire, spec } from '@ibconsole/shared';
 import { Icon } from '../lib/icons';
 import { useLabel, setLangue } from '../lib/i18n';
 import { logout, userName } from '../lib/auth';
 import { useSession } from '../lib/session';
 import { Logo } from '../components/ui';
+import { Embleme, NomStructure } from '../components/Structure';
 import { Onboarding } from '../pages/Onboarding';
 import * as extensions from '../custom';
 import { customNav } from '../custom';
@@ -28,14 +29,15 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <div className="px-5 pt-5 pb-4"><Logo light /></div>
 
       {me.organisations.length > 1 ? (
-        <label className="mx-4 mb-3 block">
+        <label className="mx-4 mb-3 flex items-center gap-2">
+          {org && <Embleme org={org} taille="sm" />}
           <span className="sr-only">{t('nav.switchOrg')}</span>
-          <select className="w-full rounded-xl border border-white/10 bg-navy-900 px-3 py-2 text-sm text-white" value={org?.slug} onChange={(e) => switchOrg(e.target.value)}>
+          <select className="w-full min-w-0 rounded-xl border border-white/10 bg-navy-900 px-3 py-2 text-sm text-white" value={org?.slug} onChange={(e) => switchOrg(e.target.value)}>
             {me.organisations.map((o) => <option key={o.slug} value={o.slug}>{o.nom}</option>)}
           </select>
         </label>
       ) : org ? (
-        <div className="mx-4 mb-3 rounded-xl bg-navy-900 px-3 py-2 text-sm"><div className="truncate font-medium">{org.nom}</div><div className="text-xs text-navy-300">{org.role}</div></div>
+        <div className="mx-4 mb-3 rounded-xl bg-navy-900 px-3 py-2.5"><NomStructure org={org} light sousTitre={org.role} /></div>
       ) : null}
 
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-4" onClick={onNavigate}>
@@ -66,6 +68,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         {isDirection && (
           <div className="space-y-0.5 border-t border-white/10 pt-4">
             <NavLink to="/equipe" className={link}><Users className="size-4" />{t('nav.team')}</NavLink>
+            <NavLink to="/structure" className={link}><Building2 className="size-4" />{t('nav.structure')}</NavLink>
           </div>
         )}
       </nav>
@@ -118,7 +121,7 @@ function Topbar() {
             <select className="max-w-48 rounded-[var(--radius-control)] border border-white/15 bg-navy-900 px-2 py-1.5 text-sm text-white" value={org.slug} onChange={(e) => switchOrg(e.target.value)} aria-label={t('nav.switchOrg')}>
               {me.organisations.map((o) => <option key={o.slug} value={o.slug}>{o.nom}</option>)}
             </select>
-          ) : org ? <span className="max-w-48 truncate text-sm text-navy-300">{org.nom}</span> : null}
+          ) : org ? <span className="max-w-56"><NomStructure org={org} light /></span> : null}
           <nav className="flex min-w-0 flex-1 items-stretch gap-1 overflow-x-auto" aria-label={t('nav.menu')}>
             <NavLink to="/" end className={onglet}><LayoutDashboard className="size-4" />{t('nav.dashboard')}</NavLink>
             {modules.map((m) => (
@@ -126,6 +129,7 @@ function Topbar() {
                 className={onglet({ isActive: courant?.key === m.key })}><Icon name={m.icon} className="size-4" />{label(m)}</button>
             ))}
             {isDirection && <NavLink to="/equipe" className={onglet}><Users className="size-4" />{t('nav.team')}</NavLink>}
+            {isDirection && <NavLink to="/structure" className={onglet}><Building2 className="size-4" />{t('nav.structure')}</NavLink>}
           </nav>
           <div className="flex shrink-0 items-center gap-3 text-xs">
             <span className="max-w-36 truncate text-navy-300">{userName()}</span>
@@ -177,6 +181,7 @@ function Rail() {
           </button>
         ))}
         {isDirection && <NavLink to="/equipe" className={({ isActive }) => bouton(isActive)}>{({ isActive }) => <>{trait(isActive)}<Users className="size-5" />{t('nav.team')}</>}</NavLink>}
+        {isDirection && <NavLink to="/structure" className={({ isActive }) => bouton(isActive)}>{({ isActive }) => <>{trait(isActive)}<Building2 className="size-5" />{t('nav.structure')}</>}</NavLink>}
         <div className="mt-auto flex flex-col items-center gap-2 text-[11px] text-navy-300">
           <div className="flex overflow-hidden rounded-[var(--radius-control)] border border-white/15">
             {(['fr', 'en'] as const).map((l) => <button key={l} onClick={() => setLangue(l)} className={`px-1.5 py-0.5 uppercase ${i18n.language === l ? 'bg-teal text-white' : 'hover:text-white'}`}>{l}</button>)}
@@ -191,7 +196,7 @@ function Rail() {
             <select className="mt-3 w-full rounded-[var(--radius-control)] border border-line bg-white px-2 py-1.5 text-sm" value={org.slug} onChange={(e) => switchOrg(e.target.value)} aria-label={t('nav.switchOrg')}>
               {me.organisations.map((o) => <option key={o.slug} value={o.slug}>{o.nom}</option>)}
             </select>
-          ) : org ? <div className="mt-2 truncate text-sm text-ink-soft">{org.nom}</div> : null}
+          ) : org ? <div className="mt-3"><NomStructure org={org} sousTitre={org.role} /></div> : null}
         </div>
         <div className="flex-1 overflow-y-auto px-3 py-4">
           {courant ? <>
@@ -225,14 +230,15 @@ export function AppShell() {
     return SansStructure ? <SansStructure /> : <Onboarding />;
   }
 
+  document.title = `${org.nom} · ${spec.name}`;
   const haut = spec.ui?.navigation === 'topbar';
   const rail = spec.ui?.navigation === 'rail';
   return (
     <div className={haut ? 'min-h-dvh' : rail ? 'min-h-dvh lg:grid lg:grid-cols-[316px_1fr]' : 'min-h-dvh lg:grid lg:grid-cols-[264px_1fr]'}>
       {haut ? <Topbar /> : rail ? <Rail /> : <aside className="sticky top-0 hidden h-dvh lg:block"><Sidebar /></aside>}
 
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-white px-4 py-3 lg:hidden">
-        <Logo />
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-line bg-white px-4 py-3 lg:hidden">
+        <NomStructure org={org} sousTitre={spec.name} />
         <button className="btn-ghost px-2" aria-label={t('nav.menu')} onClick={() => setOpen(true)}><Menu className="size-5" /></button>
       </header>
       {open && (

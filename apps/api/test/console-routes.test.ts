@@ -48,6 +48,7 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
     await migrate(db, { migrationsFolder: path.resolve(import.meta.dirname, '../drizzle') });
     const { definirClientProduits, ErreurProduit } = await import('../src/console/produits.js');
     const membres: Record<string, { id: string; userId: string | null; email: string; nom: string | null; role: string; actif: boolean; createdAt: string }[]> = {};
+    const profils: Record<string, Record<string, unknown> & { nom?: string; sigle?: string | null }> = {};
     definirClientProduits({
       async creerStructure(p, s) {
         appels.push({ m: 'creer', code: p.code, slug: s.slug, corps: s });
@@ -57,7 +58,8 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
         return { cree: true };
       },
       async majAbonnement(p, slug, a) { appels.push({ m: 'maj', code: p.code, slug, corps: a }); if (produitEnPanne) throw new ErreurProduit(504, 'panne'); },
-      async resume() { return { nom: 'x', membres: 1, abonnement: { statut: 'ACTIF', fin: jour(), formule: 'PRO', utilisateursMax: 15 } }; },
+      async resume() { return { nom: 'x', profil: { nom: profils.x?.nom ?? 'x', sigle: profils.x?.sigle ?? null }, membres: 1, abonnement: { statut: 'ACTIF', fin: jour(), formule: 'PRO', utilisateursMax: 15 } }; },
+      async majProfil(p, slug, pr) { appels.push({ m: 'profil', code: p.code, slug, corps: pr }); profils.x = { ...profils.x, ...pr }; return profils.x; },
       async roles() { return { personnel: ['DIRECTION', 'ECONOME', 'SECRETARIAT', 'ENSEIGNANT'], externes: ['PARENT'] }; },
       async membres(_p, slug) { return membres[slug] ?? []; },
       async inviter(_p, slug, m) { const x = { id: `00000000-0000-4000-8000-00000000000${(membres[slug]?.length ?? 0) + 1}`, userId: null, email: m.email, nom: m.nom ?? null, role: m.role, actif: true, createdAt: new Date().toISOString() }; (membres[slug] ??= []).push(x); return x; },
@@ -183,6 +185,18 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
     const e = await request(app).post(`/api/cs/factures/${f2.body.id}/encaisser`).set(h('carla', true)).send({ methode: 'VIREMENT', montant: f2.body.montant, reference: 'VIR-889' });
     expect(e.status, JSON.stringify(e.body)).toBe(201);
     expect(e.body.facture.statut).toBe('PAYEE');
+  });
+
+  it('règle l’identité de l’établissement dans le produit (nom, sigle, logo)', async () => {
+    const lu = await request(app).get(`/api/cs/abonnements/${ids.ab}/profil`).set(h('ibrahim', true));
+    expect(lu.status, JSON.stringify(lu.body)).toBe(200);
+    const logo = 'data:image/png;base64,iVBORw0KGgo=';
+    expect((await request(app).put(`/api/cs/abonnements/${ids.ab}/profil`).set(h('carla', true)).send({ sigle: 'X' })).status).toBe(403);
+    expect((await request(app).put(`/api/cs/abonnements/${ids.ab}/profil`).set(h('ibrahim', true)).send({ logo: 'javascript:alert(1)' })).status).toBe(400);
+    const r = await request(app).put(`/api/cs/abonnements/${ids.ab}/profil`).set(h('ibrahim', true)).send({ nom: 'Collège Les Palmiers', sigle: 'CLP', logo, couleur: '#1f6f4a' });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(appels.at(-1)).toMatchObject({ m: 'profil', code: 'ibschool', corps: { nom: 'Collège Les Palmiers', sigle: 'CLP', logo } });
+    expect((await request(app).get(`/api/cs/clients/${ids.client}`).set(h('ibrahim', true))).body.abonnements[0].etablissement).toBe('Collège Les Palmiers');
   });
 
   it('passe les échéances : rappel, grâce, puis lecture seule', async () => {

@@ -3,7 +3,7 @@
  * Les colonnes sont en camelCase côté TypeScript et en snake_case en base (option `casing`).
  */
 import { sql } from 'drizzle-orm';
-import { boolean, date, index, integer, primaryKey, jsonb, pgTable, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { boolean, date, index, integer, primaryKey, jsonb, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 
 export const organisations = pgTable('organisations', {
   id: uuid().primaryKey().defaultRandom(),
@@ -15,6 +15,14 @@ export const organisations = pgTable('organisations', {
   langue: varchar({ length: 2 }).notNull().default('fr'),
   actif: boolean().notNull().default(true),
   createdAt: timestamp({ withTimezone: true, mode: 'string' }).notNull().defaultNow(),
+  /** Identité de la structure : affichée dans l'application et sur ses documents (réglée par la console ou par la direction). */
+  sigle: varchar({ length: 40 }),
+  adresse: varchar({ length: 240 }),
+  email: varchar({ length: 160 }),
+  siteWeb: varchar({ length: 200 }),
+  niu: varchar({ length: 40 }),
+  logo: text(),
+  couleur: varchar({ length: 7 }),
   /**
    * Abonnement tenu par IBTech Console (null = structure hors abonnement : licence installée, structure IBTech…).
    * ESSAI | ACTIF | EN_RETARD | SUSPENDU | RESILIE ; au-delà de la fin + 7 jours de grâce, la structure passe en lecture seule.

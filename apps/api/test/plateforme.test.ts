@@ -33,6 +33,7 @@ describe.skipIf(!base)('API plateforme', () => {
   let app: import('express').Express;
   const users: Record<string, { id: string; email: string; name: string; roles: string[] }> = {
     resp: { id: 'u-resp', email: 'resp@client.cm', name: 'Responsable', roles: [] },
+    deux: { id: 'u-deux', email: 'deux@client.cm', name: 'Deuxième', roles: [] },
   };
   const cle = { Authorization: `Bearer ${CLE}` };
   const fin = (j: number) => new Date(Date.now() + 3600_000 + j * 86_400_000).toISOString().slice(0, 10);
@@ -75,6 +76,25 @@ describe.skipIf(!base)('API plateforme', () => {
     await request(app).post('/api/equipe').set(h).send({ email: 'deux@client.cm', role: spec.roles.at(-1) }).expect(201);
     const r = await request(app).post('/api/equipe').set(h).send({ email: 'trois@client.cm', role: spec.roles.at(-1) });
     expect(r.status).toBe(402);
+  });
+
+  it('règle l’identité de la structure : par la console, puis par sa direction', async () => {
+    const logo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const p = await request(app).put('/api/plateforme/organisations/client-essai/profil').set(cle).send({ nom: 'Groupe Scolaire Les Palmiers', sigle: 'GSP', adresse: 'Rue 1.234, Bonapriso', email: 'contact@palmiers.cm', logo, couleur: '#1f6f4a' });
+    expect(p.status, JSON.stringify(p.body)).toBe(200);
+    expect((await request(app).put('/api/plateforme/organisations/client-essai/profil').set(cle).send({ logo: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=' })).status).toBe(400);
+    expect((await request(app).put('/api/plateforme/organisations/inconnue/profil').set(cle).send({ sigle: 'X' })).status).toBe(404);
+    expect((await request(app).get('/api/plateforme/organisations/client-essai').set(cle)).body.profil).toMatchObject({ nom: 'Groupe Scolaire Les Palmiers', sigle: 'GSP', couleur: '#1f6f4a' });
+    const me = (await request(app).get('/api/me').set({ Authorization: 'Bearer resp' })).body;
+    expect(me.organisations[0]).toMatchObject({ nom: 'Groupe Scolaire Les Palmiers', sigle: 'GSP', logo });
+
+    const h = (u: string) => ({ Authorization: `Bearer ${u}`, 'X-Organisation': 'client-essai' });
+    await request(app).get('/api/me').set({ Authorization: 'Bearer deux' }).expect(200); // rattache l'invitation
+    expect((await request(app).get('/api/structure').set(h('deux'))).body).toMatchObject({ sigle: 'GSP', ville: 'Douala' });
+    expect((await request(app).put('/api/structure').set(h('deux')).send({ sigle: 'NON' })).status).toBe(403);
+    const d = await request(app).put('/api/structure').set(h('resp')).send({ telephone: '677 00 00 00', siteWeb: '', couleur: null });
+    expect(d.status, JSON.stringify(d.body)).toBe(200);
+    expect(d.body).toMatchObject({ sigle: 'GSP', telephone: '677 00 00 00', siteWeb: null, couleur: null });
   });
 
   it('passe en lecture seule après la grâce, et revient au renouvellement', async () => {

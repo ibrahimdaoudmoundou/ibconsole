@@ -8,7 +8,8 @@
     "team": "Team",
     "logout": "Sign out",
     "menu": "Menu",
-    "switchOrg": "Switch organisation"
+    "switchOrg": "Switch organisation",
+    "structure": "My organisation"
   },
   "common": {
     "new": "New",

@@ -6,6 +6,8 @@ import { setLangue } from '../lib/i18n';
 import { logout, userName } from '../lib/auth';
 import { useSession } from '../lib/session';
 import { Logo } from '../components/ui';
+import { spec } from '@ibconsole/shared';
+import { NomStructure } from '../components/Structure';
 
 export function PortailShell() {
   const { t, i18n } = useTranslation();
@@ -15,7 +17,7 @@ export function PortailShell() {
     <div className="min-h-dvh">
       <header className="sticky top-0 z-20 border-b border-line bg-white">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
-          <Logo />
+          {org ? <NomStructure org={org} sousTitre={spec.name} /> : <Logo />}
           <div className="flex items-center gap-2">
             <div className="flex overflow-hidden rounded-lg border border-line text-xs">
               {(['fr', 'en'] as const).map((l) => (

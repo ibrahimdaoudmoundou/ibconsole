@@ -12,6 +12,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { api } from '../lib/api';
 import { useSession } from '../lib/session';
+import { ProfilEtablissement } from './ProfilEtablissement';
 import { Bloc, date, dateHeure, Entete, erreur, Tampon, useAction, Vide } from './commun';
 
 interface Etat { configure: boolean; liens: { comptes: string; evenements: string } }
@@ -181,6 +182,7 @@ export function AccesEtablissement() {
         <p className="mt-2 text-sm text-ink-soft">Formule {x.formule.nom} : <span className="montant">{personnel}</span> utilisateur(s) sur {x.formule.utilisateursMax ?? 'illimité'} · identifiant <span className="montant">{x.abonnement.slug}</span></p>
       </Entete>
       {!x.ibkeysConfigure && <NonConfigure />}
+      <ProfilEtablissement abonnementId={id} produit={x.produit.nom} />
       <Bloc titre="Membres de l'établissement">
         <table className="w-full text-sm">
           <thead><tr className="border-b border-navy-950"><th className="colonne py-2 text-left">Personne</th><th className="colonne py-2 text-left">Rôle dans {x.produit.nom}</th><th className="colonne py-2 text-left">Compte IBKeys</th><th className="colonne py-2" /></tr></thead>

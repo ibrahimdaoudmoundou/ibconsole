@@ -12,6 +12,7 @@ import { Dashboard } from './pages/Dashboard';
 import { EntityList } from './pages/EntityList';
 import { EntityForm } from './pages/EntityForm';
 import { Team } from './pages/Team';
+import { Structure } from './pages/Structure';
 import { NotFound } from './pages/NotFound';
 import { customRoutes } from './custom';
 import { portailRoutes } from './custom/portail';
@@ -33,6 +34,7 @@ const routeurPersonnel = () => createBrowserRouter([
       ...customRoutes,
       { index: true, element: <Dashboard /> },
       { path: 'equipe', element: <Team /> },
+      { path: 'structure', element: <Structure /> },
       { path: 'e/:entity', element: <EntityList /> },
       { path: 'e/:entity/nouveau', element: <EntityForm /> },
       { path: 'e/:entity/:id', element: <EntityForm /> },

@@ -14,6 +14,7 @@ import { meRouter } from './routes/me.js';
 import { teamRouter } from './routes/team.js';
 import { entitiesRouter, statsRouter } from './routes/entities.js';
 import { customRouter } from './routes/custom.js';
+import { structureRouter } from './routes/structure.js';
 import { publicRouter } from './routes/public.js';
 import { compteRouter } from './routes/compte.js';
 import { plateformeRouter } from './routes/plateforme.js';
@@ -78,6 +79,7 @@ export function createApp({ db, verify }: AppDeps): Express {
   scoped.use(controleAbonnement); // abonnement échu : lecture seule
   scoped.use(cloisonnerPortail); // comptes externes (parents, clients…) : /portail/* uniquement
   scoped.use('/equipe', teamRouter(db));
+  scoped.use(structureRouter(db));
   scoped.use('/stats', statsRouter(db));
   scoped.use('/e', entitiesRouter(db));
   scoped.use(customRouter(db)); // métier spécifique du produit (fichier conservé par le générateur)

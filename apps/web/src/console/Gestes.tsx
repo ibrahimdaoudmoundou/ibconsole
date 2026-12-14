@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, FileText } from 'lucide-react';
 import { api, ouvrirPdf, type Page, type Row } from '../lib/api';
 import { Bloc, Entete, erreur, Montant } from './commun';
+import { ChampsProfil, PROFIL_VIDE, type Profil } from './ProfilEtablissement';
 
 type Formule = Row & { produitId: string; code: string; nom: string; prixMensuel: number; prixAnnuel: number; utilisateursMax: number | null; actif: boolean };
 type Produit = Row & { code: string; nom: string; statut: string };
@@ -23,6 +24,7 @@ export function NouvelAbonnement() {
   const produits = useQuery({ queryKey: ['e', 'Produit', 'tous'], queryFn: () => api<Page<Produit>>('/e/Produit?page=1&pageSize=100') });
   const formules = useQuery({ queryKey: ['e', 'Formule', 'tous'], queryFn: () => api<Page<Formule>>('/e/Formule?page=1&pageSize=200') });
   const [f, setF] = useState({ clientId: sp.get('client') ?? '', produitId: '', formuleId: '', etablissement: '', slug: '', statut: 'ESSAI', cycle: 'MENSUEL', mois: 1, email: '', nom: '' });
+  const [profil, setProfil] = useState<Profil>(PROFIL_VIDE);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const client = clients.data?.data.find((c) => c.id === f.clientId);
@@ -35,7 +37,9 @@ export function NouvelAbonnement() {
     try {
       await api('/cs/abonnements', { method: 'POST', body: JSON.stringify({
         clientId: f.clientId, formuleId: f.formuleId, etablissement: f.etablissement, slug: f.slug, statut: f.statut, cycle: f.cycle, mois: Number(f.mois),
-        responsable: { email: f.email || client?.email || '', nom: f.nom || client?.contact || null }, ville: client?.ville ?? null, telephone: client?.telephone ?? null,
+        responsable: { email: f.email || client?.email || '', nom: f.nom || client?.contact || null },
+        ville: profil.ville || client?.ville || null, telephone: profil.telephone || client?.telephone || null,
+        profil: { sigle: profil.sigle, adresse: profil.adresse, email: profil.email, siteWeb: profil.siteWeb, niu: profil.niu, logo: profil.logo, couleur: profil.couleur },
       }) });
       await qc.invalidateQueries({ queryKey: ['cs-client', f.clientId] });
       nav(`/clients/${f.clientId}`);
@@ -67,6 +71,11 @@ export function NouvelAbonnement() {
           <label><span className="label">Durée (mois)</span><input className="input montant" type="number" min={1} max={36} disabled={f.statut === 'ESSAI'} value={f.mois} onChange={(e) => setF({ ...f, mois: Number(e.target.value) })} /></label>
         </fieldset>
         {formule && f.statut === 'ACTIF' && <p className="md:col-span-2 text-sm">Montant indicatif : <Montant v={f.cycle === 'ANNUEL' ? formule.prixAnnuel * Math.max(1, Math.round(f.mois / 12)) : formule.prixMensuel * f.mois} className="font-bold" /> FCFA, facturé à part.</p>}
+        <fieldset className="md:col-span-2 space-y-3 border-t-2 border-navy-950 pt-4">
+          <legend className="font-display text-xl text-navy-950">Identité dans l'application</legend>
+          <p className="text-sm text-ink-soft">Ce que verront les utilisateurs de l'établissement : son nom (ci-dessus), son sigle, son logo, sa couleur et ses coordonnées. Modifiable ensuite depuis la page d'accès.</p>
+          <ChampsProfil f={{ ...profil, nom: f.etablissement }} setF={(p) => setProfil(p)} sansNom />
+        </fieldset>
         {err && <p role="alert" className="md:col-span-2 text-sm text-danger">{err}</p>}
         <div className="md:col-span-2 flex gap-3"><button className="btn-primary" disabled={busy}>{busy ? 'Création dans l’application… (jusqu’à une minute)' : 'Créer l’abonnement'}</button><Link to={f.clientId ? `/clients/${f.clientId}` : '/'} className="btn-ghost">Annuler</Link></div>
       </form>

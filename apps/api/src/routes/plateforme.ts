@@ -3,7 +3,8 @@
  * Authentification : `Authorization: Bearer <CONSOLE_CLE>` (secret propre à ce produit, ≥ 32 caractères).
  *   POST /api/plateforme/organisations                 crée une structure et son responsable (idempotent par slug)
  *   PUT  /api/plateforme/organisations/:slug/abonnement   met à jour l'état d'abonnement
- *   GET  /api/plateforme/organisations/:slug           résumé (membres, abonnement)
+ *   PUT  /api/plateforme/organisations/:slug/profil       identité : nom, sigle, coordonnées, logo, couleur
+ *   GET  /api/plateforme/organisations/:slug           résumé (profil, membres, abonnement)
  *   GET  /api/plateforme/roles                         rôles du produit (personnel et espace externe)
  *   GET  /api/plateforme/organisations/:slug/membres   membres de la structure
  *   POST /api/plateforme/organisations/:slug/membres   invitation (e-mail + rôle), dans la limite de la formule
@@ -19,6 +20,7 @@ import { journal, membres, organisations } from '../db/core.js';
 import { config } from '../config.js';
 import { HttpError } from '../lib/http.js';
 import { STATUTS_ABONNEMENT } from '../lib/abonnement.js';
+import { colonnesProfil, lireProfil, profilSchema } from '../lib/profil.js';
 
 const DIRECTION = spec.roles[0]!;
 const empreinte = (s: string) => createHash('sha256').update(s).digest();
@@ -53,6 +55,7 @@ export function plateformeRouter(db: Db) {
       langue: z.enum(['fr', 'en']).default('fr'),
       responsable: z.object({ userId: z.string().max(64).nullish(), email: z.email().toLowerCase(), nom: z.string().trim().max(160).nullish() }),
       abonnement: abonnementSchema,
+      profil: profilSchema.omit({ nom: true, ville: true, telephone: true, langue: true }).nullish(),
     }).parse(req.body);
     const out = await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`org:${b.slug}`}))`);
@@ -63,7 +66,7 @@ export function plateformeRouter(db: Db) {
         await tx.update(organisations).set(versColonnes(b.abonnement)).where(eq(organisations.id, existe.id));
         return { organisation: existe, cree: false };
       }
-      const [o] = await tx.insert(organisations).values({ slug: b.slug, nom: b.nom, ville: b.ville ?? null, telephone: b.telephone ?? null, langue: b.langue, ...versColonnes(b.abonnement) }).returning();
+      const [o] = await tx.insert(organisations).values({ slug: b.slug, nom: b.nom, ville: b.ville ?? null, telephone: b.telephone ?? null, langue: b.langue, ...(b.profil ? colonnesProfil(b.profil) : {}), ...versColonnes(b.abonnement) }).returning();
       await tx.insert(membres).values({ organisationId: o!.id, userId: b.responsable.userId ?? null, email: b.responsable.email, nom: b.responsable.nom ?? null, role: DIRECTION });
       await tx.insert(journal).values({ organisationId: o!.id, userId: 'console', action: 'CREATE', entite: 'Organisation', entiteId: o!.id, details: { par: 'IBTech Console', abonnement: b.abonnement } });
       return { organisation: o!, cree: true };
@@ -79,11 +82,19 @@ export function plateformeRouter(db: Db) {
     res.json({ ok: true });
   });
 
+  r.put('/organisations/:slug/profil', async (req, res) => {
+    const p = profilSchema.parse(req.body);
+    const [o] = await db.update(organisations).set(colonnesProfil(p)).where(eq(organisations.slug, String(req.params.slug))).returning();
+    if (!o) throw new HttpError(404, 'Structure introuvable');
+    await db.insert(journal).values({ organisationId: o.id, userId: 'console', action: 'UPDATE', entite: 'Organisation', entiteId: o.id, details: { par: 'IBTech Console', champs: Object.keys(colonnesProfil(p)) } });
+    res.json(lireProfil(o));
+  });
+
   r.get('/organisations/:slug', async (req, res) => {
     const [o] = await db.select().from(organisations).where(eq(organisations.slug, String(req.params.slug)));
     if (!o) throw new HttpError(404, 'Structure introuvable');
     const [n] = await db.select({ n: count() }).from(membres).where(and(eq(membres.organisationId, o.id), eq(membres.actif, true)));
-    res.json({ slug: o.slug, nom: o.nom, actif: o.actif, creeLe: o.createdAt, membres: n?.n ?? 0, abonnement: { statut: o.abonnementStatut, fin: o.abonnementFin, formule: o.abonnementFormule, utilisateursMax: o.utilisateursMax } });
+    res.json({ slug: o.slug, nom: o.nom, profil: lireProfil(o), actif: o.actif, creeLe: o.createdAt, membres: n?.n ?? 0, abonnement: { statut: o.abonnementStatut, fin: o.abonnementFin, formule: o.abonnementFormule, utilisateursMax: o.utilisateursMax } });
   });
 
   r.get('/roles', (_req, res) => res.json({ personnel: spec.roles, externes: spec.portail?.roles ?? [] }));

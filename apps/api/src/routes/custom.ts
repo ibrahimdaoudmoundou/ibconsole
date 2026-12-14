@@ -22,6 +22,7 @@ import type { Db } from '../db/client.js';
 import { journal } from '../db/core.js';
 import { tAbonnement, tClient, tCommunication, tDemande, tFacture, tFormule, tLicence, tPaiement, tProduit, tTicket } from '../db/schema.js';
 import { HttpError } from '../lib/http.js';
+import { profilSchema } from '../lib/profil.js';
 import { nextNumber } from '../lib/numbering.js';
 import { canWrite } from '../tenancy/tenant.js';
 import { ajouterJours, ajouterMois, jourDouala } from '../console/dates.js';
@@ -98,6 +99,7 @@ export function customRouter(db: Db) {
       cycle: z.enum(['MENSUEL', 'ANNUEL']).default('MENSUEL'), mois: z.number().int().min(1).max(36).default(1),
       responsable: z.object({ email: z.email().toLowerCase(), nom: z.string().trim().max(160).nullish() }),
       ville: z.string().trim().max(120).nullish(), telephone: z.string().trim().max(32).nullish(),
+      profil: profilSchema.omit({ nom: true, ville: true, telephone: true }).nullish(),
     }).parse(req.body);
     const [formule] = await db.select().from(tFormule).where(and(eq(tFormule.organisationId, orgId), eq(tFormule.id, b.formuleId)));
     if (!formule) throw new HttpError(404, 'Formule introuvable');
@@ -108,12 +110,30 @@ export function customRouter(db: Db) {
     if (pris) throw new HttpError(409, 'Identifiant déjà utilisé pour ce produit');
     const jour = jourDouala();
     const fin = b.statut === 'ESSAI' ? ajouterJours(jour, 30) : ajouterMois(jour, b.mois);
-    await produits().creerStructure({ code: produit!.code, apiUrl: produit!.apiUrl }, { slug: b.slug, nom: b.etablissement, ville: b.ville ?? client.ville, telephone: b.telephone ?? client.telephone, responsable: { email: b.responsable.email, nom: b.responsable.nom ?? null }, abonnement: { statut: b.statut, fin, formule: formule.code, utilisateursMax: formule.utilisateursMax ?? null } })
+    await produits().creerStructure({ code: produit!.code, apiUrl: produit!.apiUrl }, { slug: b.slug, nom: b.etablissement, ville: b.ville ?? client.ville, telephone: b.telephone ?? client.telephone, responsable: { email: b.responsable.email, nom: b.responsable.nom ?? null }, abonnement: { statut: b.statut, fin, formule: formule.code, utilisateursMax: formule.utilisateursMax ?? null }, profil: b.profil ?? null })
       .catch((e) => { throw new HttpError(502, e instanceof Error ? e.message : String(e)); });
     const numero = await nextNumber(db, orgId, 'Abonnement.numero', 'ABO');
     const [ab] = await db.insert(tAbonnement).values({ organisationId: orgId, createdBy: req.user!.id, numero, clientId: client.id, produitId: produit!.id, formuleId: formule.id, etablissement: b.etablissement, slug: b.slug, statut: b.statut, cycle: b.cycle, debut: jour, fin, montant: b.cycle === 'ANNUEL' ? formule.prixAnnuel : formule.prixMensuel, synchroLe: new Date().toISOString() }).returning();
     await db.insert(journal).values({ organisationId: orgId, userId: req.user!.id, action: 'CREATE', entite: 'Abonnement', entiteId: ab!.id, details: { par: req.user!.name, produit: produit!.code, slug: b.slug } });
     res.status(201).json(ab);
+  });
+
+  /** Identité de l'établissement dans le produit : lue et réglée par la console (nom, sigle, coordonnées, logo, couleur). */
+  r.get('/cs/abonnements/:id/profil', async (req, res) => {
+    const c = await contexteAbonnement(db, req.org!.id, uuid(req.params.id));
+    const r2 = await produits().resume({ code: c.produit.code, apiUrl: c.produit.apiUrl }, c.ab.slug).catch((e) => { throw new HttpError(502, e instanceof Error ? e.message : String(e)); });
+    res.json({ slug: c.ab.slug, produit: c.produit.nom, profil: r2.profil ?? { nom: r2.nom } });
+  });
+  r.put('/cs/abonnements/:id/profil', async (req, res) => {
+    exiger(req, [...VENTES, 'SUPPORT']);
+    const orgId = req.org!.id;
+    const id = uuid(req.params.id);
+    const c = await contexteAbonnement(db, orgId, id);
+    const p = profilSchema.parse(req.body);
+    const out = await produits().majProfil({ code: c.produit.code, apiUrl: c.produit.apiUrl }, c.ab.slug, p).catch((e) => { throw new HttpError(502, e instanceof Error ? e.message : String(e)); });
+    if (p.nom && p.nom !== c.ab.etablissement) await db.update(tAbonnement).set({ etablissement: p.nom, updatedAt: new Date().toISOString() }).where(eq(tAbonnement.id, id));
+    await db.insert(journal).values({ organisationId: orgId, userId: req.user!.id, action: 'UPDATE', entite: 'Abonnement', entiteId: id, details: { action: 'profil', par: req.user!.name, champs: Object.keys(p) } });
+    res.json(out);
   });
 
   r.post('/cs/abonnements/:id/:action', async (req, res) => {

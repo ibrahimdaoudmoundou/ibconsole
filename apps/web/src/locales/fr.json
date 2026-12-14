@@ -8,7 +8,8 @@
     "team": "Équipe",
     "logout": "Se déconnecter",
     "menu": "Menu",
-    "switchOrg": "Changer de structure"
+    "switchOrg": "Changer de structure",
+    "structure": "Ma structure"
   },
   "common": {
     "new": "Nouveau",

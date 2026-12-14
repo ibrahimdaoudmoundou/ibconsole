@@ -5,11 +5,14 @@
 import { cleProduit } from './reglages.js';
 
 export interface AbonnementProduit { statut: string; fin: string; formule: string | null; utilisateursMax: number | null }
+/** Identité d'une structure dans un produit (logo en data URL PNG/JPEG/WebP, couleur #RRGGBB). */
+export interface ProfilStructure { nom?: string; sigle?: string | null; ville?: string | null; adresse?: string | null; telephone?: string | null; email?: string | null; siteWeb?: string | null; niu?: string | null; logo?: string | null; couleur?: string | null }
 export interface MembreProduit { id: string; userId: string | null; email: string; nom: string | null; role: string; actif: boolean; createdAt: string }
 export interface ClientProduits {
-  creerStructure(p: Cible, s: { slug: string; nom: string; ville?: string | null; telephone?: string | null; responsable: { userId?: string | null; email: string; nom?: string | null }; abonnement: AbonnementProduit }): Promise<{ cree: boolean }>;
+  creerStructure(p: Cible, s: { slug: string; nom: string; ville?: string | null; telephone?: string | null; responsable: { userId?: string | null; email: string; nom?: string | null }; abonnement: AbonnementProduit; profil?: Omit<ProfilStructure, 'nom' | 'ville' | 'telephone'> | null }): Promise<{ cree: boolean }>;
   majAbonnement(p: Cible, slug: string, a: AbonnementProduit): Promise<void>;
-  resume(p: Cible, slug: string): Promise<{ nom: string; membres: number; abonnement: AbonnementProduit }>;
+  resume(p: Cible, slug: string): Promise<{ nom: string; profil?: ProfilStructure; membres: number; abonnement: AbonnementProduit }>;
+  majProfil(p: Cible, slug: string, profil: ProfilStructure): Promise<ProfilStructure>;
   roles(p: Cible): Promise<{ personnel: string[]; externes: string[] }>;
   membres(p: Cible, slug: string): Promise<MembreProduit[]>;
   inviter(p: Cible, slug: string, m: { email: string; nom?: string | null; role: string }): Promise<MembreProduit>;
@@ -41,6 +44,7 @@ function clientHttp(f: typeof fetch = fetch): ClientProduits {
     async creerStructure(p, s) { return appel(p, '/organisations', { method: 'POST', body: JSON.stringify(s) }); },
     async majAbonnement(p, slug, a) { await appel(p, `/organisations/${encodeURIComponent(slug)}/abonnement`, { method: 'PUT', body: JSON.stringify(a) }); },
     async resume(p, slug) { return appel(p, `/organisations/${encodeURIComponent(slug)}`); },
+    async majProfil(p, slug, profil) { return appel(p, `/organisations/${encodeURIComponent(slug)}/profil`, { method: 'PUT', body: JSON.stringify(profil) }); },
     async roles(p) { return appel(p, '/roles'); },
     async membres(p, slug) { return appel(p, `/organisations/${encodeURIComponent(slug)}/membres`); },
     async inviter(p, slug, m) { return appel(p, `/organisations/${encodeURIComponent(slug)}/membres`, { method: 'POST', body: JSON.stringify(m) }); },

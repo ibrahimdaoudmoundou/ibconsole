@@ -45,6 +45,8 @@ export type Row = Record<string, unknown> & { id: string; createdAt: string; upd
 export interface Organisation {
   id: string; slug: string; nom: string; ville: string | null; role: string; langue: string;
   /** Abonnement tenu par IBTech Console (null : structure hors abonnement). */
+  /** Identité réglée par la console ou par la direction (logo en data URL, couleur #RRGGBB). */
+  sigle?: string | null; logo?: string | null; couleur?: string | null;
   abonnementStatut?: string | null; abonnementFin?: string | null; abonnementFormule?: string | null; utilisateursMax?: number | null;
 }
 export interface Me {
