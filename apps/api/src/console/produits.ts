@@ -13,6 +13,7 @@ export interface ClientProduits {
   majAbonnement(p: Cible, slug: string, a: AbonnementProduit): Promise<void>;
   resume(p: Cible, slug: string): Promise<{ nom: string; profil?: ProfilStructure; membres: number; abonnement: AbonnementProduit }>;
   majProfil(p: Cible, slug: string, profil: ProfilStructure): Promise<ProfilStructure>;
+  demonstration?(p: Cible, slug: string): Promise<{ crees: Record<string, number>; sautes: Record<string, string> }>;
   roles(p: Cible): Promise<{ personnel: string[]; externes: string[] }>;
   membres(p: Cible, slug: string): Promise<MembreProduit[]>;
   inviter(p: Cible, slug: string, m: { email: string; nom?: string | null; role: string }): Promise<MembreProduit>;
@@ -45,6 +46,7 @@ function clientHttp(f: typeof fetch = fetch): ClientProduits {
     async majAbonnement(p, slug, a) { await appel(p, `/organisations/${encodeURIComponent(slug)}/abonnement`, { method: 'PUT', body: JSON.stringify(a) }); },
     async resume(p, slug) { return appel(p, `/organisations/${encodeURIComponent(slug)}`); },
     async majProfil(p, slug, profil) { return appel(p, `/organisations/${encodeURIComponent(slug)}/profil`, { method: 'PUT', body: JSON.stringify(profil) }); },
+    async demonstration(p, slug) { return appel(p, `/organisations/${encodeURIComponent(slug)}/demonstration`, { method: 'POST', body: '{}' }); },
     async roles(p) { return appel(p, '/roles'); },
     async membres(p, slug) { return appel(p, `/organisations/${encodeURIComponent(slug)}/membres`); },
     async inviter(p, slug, m) { return appel(p, `/organisations/${encodeURIComponent(slug)}/membres`, { method: 'POST', body: JSON.stringify(m) }); },

@@ -13,6 +13,7 @@ import { ExternalLink, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { api } from '../lib/api';
 import { useSession } from '../lib/session';
 import { ProfilEtablissement } from './ProfilEtablissement';
+import { Confirmation } from './Coquille';
 import { Bloc, date, dateHeure, Entete, erreur, Onglets, Tampon, useAction, useOnglet, Vide } from './commun';
 
 interface Etat { configure: boolean; liens: { comptes: string; evenements: string } }
@@ -179,6 +180,16 @@ export function AccesEtablissement() {
   const d = useQuery({ queryKey: ['cs-acces', id], queryFn: () => api<Acces>(`/cs/identites/abonnements/${id}`) });
   const [f, setF] = useState({ email: '', nom: '', role: '' });
   const [onglet, choisir] = useOnglet('membres');
+  const [demo, setDemo] = useState<'' | 'confirmer' | 'envoi'>('');
+  const [demoMsg, setDemoMsg] = useState<string | null>(null);
+  const semer = async () => {
+    setDemo('envoi'); setDemoMsg(null);
+    try {
+      const r = await api<{ crees: Record<string, number> }>(`/cs/abonnements/${id}/demonstration`, { method: 'POST', body: '{}' });
+      const n = Object.values(r.crees).reduce((a, b) => a + b, 0);
+      setDemoMsg(`${n} fiches de démonstration créées dans l’établissement.`);
+    } catch (e) { setDemoMsg(erreur(e)); } finally { setDemo(''); }
+  };
   const inviter = useAction([['cs-acces', id]], () => [`/cs/identites/abonnements/${id}/membres`, { email: f.email, nom: f.nom || null, role: f.role }]);
   if (d.error) return <p role="alert" className="text-danger">{erreur(d.error)}</p>;
   if (!d.data) return <p className="text-ink-soft">Lecture de l'établissement dans {''}le produit…</p>;
@@ -187,11 +198,16 @@ export function AccesEtablissement() {
   return (
     <div>
       <p className="mb-3 text-sm"><Link to={`/clients/${x.client.id}`} className="underline">← {x.client.nom}</Link></p>
-      <Entete surtitre={`${x.produit.nom} · ${x.abonnement.numero}`} titre={x.abonnement.etablissement} actions={x.produit.adresse ? <a className="btn-ghost" href={x.produit.adresse} target="_blank" rel="noreferrer">Ouvrir {x.produit.nom}</a> : undefined}>
+      <Entete surtitre={`${x.produit.nom} · ${x.abonnement.numero}`} titre={x.abonnement.etablissement} actions={<>
+        <button type="button" className="btn-ghost" onClick={() => setDemo('confirmer')} disabled={demo === 'envoi'}>{demo === 'envoi' ? 'Création…' : 'Données de démonstration'}</button>
+        {x.produit.adresse && <a className="btn-ghost" href={x.produit.adresse} target="_blank" rel="noreferrer">Ouvrir {x.produit.nom}</a>}
+      </>}>
+        {demoMsg && <p role="status" className="mt-2 text-sm">{demoMsg}</p>}
         <p className="mt-2 text-sm text-ink-soft">Formule {x.formule.nom} : <span className="montant">{personnel}</span> utilisateur(s) sur {x.formule.utilisateursMax ?? 'illimité'} · identifiant <span className="montant">{x.abonnement.slug}</span></p>
       </Entete>
       <Onglets courant={onglet} choisir={choisir} onglets={[{ cle: 'membres', label: 'Membres', compte: x.membres.length }, { cle: 'inviter', label: 'Inviter' }, { cle: 'identite', label: 'Identité de l’établissement' }]} />
       {!x.ibkeysConfigure && <div className="mb-6"><NonConfigure /></div>}
+      {demo === 'confirmer' && <Confirmation titre="Créer des données de démonstration ?" texte={`Quelques fiches d’exemple (noms, montants, dates) seront ajoutées dans ${x.produit.nom} pour ${x.abonnement.etablissement}. À réserver aux structures de test ou de démonstration : l’opération ne se fait qu’une fois.`} action="Créer les fiches" onAnnuler={() => setDemo('')} onConfirmer={() => void semer()} />}
       {onglet === 'identite' && <ProfilEtablissement abonnementId={id} produit={x.produit.nom} />}
       {onglet === 'membres' && <Bloc titre="Membres de l'établissement">
         <table className="w-full text-sm">

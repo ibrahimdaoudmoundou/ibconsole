@@ -97,6 +97,15 @@ describe.skipIf(!base)('API plateforme', () => {
     expect(d.body).toMatchObject({ sigle: 'GSP', telephone: '677 00 00 00', siteWeb: null, couleur: null });
   });
 
+  it('crée des données de démonstration une seule fois', async () => {
+    const d = await request(app).post('/api/plateforme/organisations/client-essai/demonstration').set(cle).send({});
+    expect(d.status, JSON.stringify(d.body)).toBe(201);
+    const crees = Object.values(d.body.crees as Record<string, number>).reduce((a, b) => a + b, 0);
+    if (process.env.DEMO_BILAN) (await import('node:fs')).writeFileSync(process.env.DEMO_BILAN, JSON.stringify(d.body, null, 1));
+    expect(crees).toBeGreaterThan(spec.entities.length); // au moins une fiche par entité en moyenne
+    expect((await request(app).post('/api/plateforme/organisations/client-essai/demonstration').set(cle).send({})).status).toBe(409);
+  });
+
   it('relaie les tickets d’assistance vers IBTech Console avec la clé du produit', async () => {
     const appels: { url: string; init: RequestInit }[] = [];
     vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {

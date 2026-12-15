@@ -132,6 +132,15 @@ export function customRouter(db: Db) {
     res.status(201).json(ab);
   });
 
+  /** Remplit l'établissement de fiches de démonstration (une seule fois) : pour les tests et les rendez-vous commerciaux. */
+  r.post('/cs/abonnements/:id/demonstration', async (req, res) => {
+    exiger(req, [...VENTES, 'SUPPORT']);
+    const c = await contexteAbonnement(db, req.org!.id, uuid(req.params.id));
+    const f = produits().demonstration;
+    if (!f) throw new HttpError(501, 'Non disponible');
+    res.status(201).json(await f.call(produits(), { code: c.produit.code, apiUrl: c.produit.apiUrl }, c.ab.slug).catch((e) => { throw new HttpError(e instanceof ErreurProduit ? (e.status === 409 ? 409 : 502) : 502, e instanceof Error ? e.message : String(e)); }));
+  });
+
   /** Identité de l'établissement dans le produit : lue et réglée par la console (nom, sigle, coordonnées, logo, couleur). */
   r.get('/cs/abonnements/:id/profil', async (req, res) => {
     const c = await contexteAbonnement(db, req.org!.id, uuid(req.params.id));

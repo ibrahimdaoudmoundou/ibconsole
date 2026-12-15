@@ -4,6 +4,7 @@
  *   POST /api/plateforme/organisations                 crée une structure et son responsable (idempotent par slug)
  *   PUT  /api/plateforme/organisations/:slug/abonnement   met à jour l'état d'abonnement
  *   PUT  /api/plateforme/organisations/:slug/profil       identité : nom, sigle, coordonnées, logo, couleur
+ *   POST /api/plateforme/organisations/:slug/demonstration  fiches de démonstration (une fois)
  *   GET  /api/plateforme/organisations/:slug           résumé (profil, membres, abonnement)
  *   GET  /api/plateforme/roles                         rôles du produit (personnel et espace externe)
  *   GET  /api/plateforme/organisations/:slug/membres   membres de la structure
@@ -21,6 +22,7 @@ import { config } from '../config.js';
 import { HttpError } from '../lib/http.js';
 import { STATUTS_ABONNEMENT } from '../lib/abonnement.js';
 import { colonnesProfil, lireProfil, profilSchema } from '../lib/profil.js';
+import { dejaSemee, semerDemonstration } from '../lib/demonstration.js';
 
 const DIRECTION = spec.roles[0]!;
 const empreinte = (s: string) => createHash('sha256').update(s).digest();
@@ -88,6 +90,15 @@ export function plateformeRouter(db: Db) {
     if (!o) throw new HttpError(404, 'Structure introuvable');
     await db.insert(journal).values({ organisationId: o.id, userId: 'console', action: 'UPDATE', entite: 'Organisation', entiteId: o.id, details: { par: 'IBTech Console', champs: Object.keys(colonnesProfil(p)) } });
     res.json(lireProfil(o));
+  });
+
+  /** Données de démonstration pour une structure (une seule fois, sauf { force: true }). */
+  r.post('/organisations/:slug/demonstration', async (req, res) => {
+    const { force, parEntite } = z.object({ force: z.boolean().default(false), parEntite: z.number().int().min(1).max(10).default(4) }).parse(req.body ?? {});
+    const [o] = await db.select().from(organisations).where(eq(organisations.slug, String(req.params.slug)));
+    if (!o) throw new HttpError(404, 'Structure introuvable');
+    if (!force && (await dejaSemee(db, o.id))) throw new HttpError(409, 'Données de démonstration déjà créées pour cette structure');
+    res.status(201).json(await semerDemonstration(db, o, parEntite));
   });
 
   r.get('/organisations/:slug', async (req, res) => {
