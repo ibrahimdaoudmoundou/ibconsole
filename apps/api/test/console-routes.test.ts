@@ -199,6 +199,14 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
     expect((await request(app).get(`/api/cs/clients/${ids.client}`).set(h('ibrahim', true))).body.abonnements[0].etablissement).toBe('Collège Les Palmiers');
   });
 
+  it('passe les échéances depuis le planificateur avec la clé de tâche', async () => {
+    const { createHmac } = await import('node:crypto');
+    const cle = createHmac('sha256', process.env.CONSOLE_SECRET_MAITRE!).update('ibtech-taches:echeances').digest('hex');
+    expect((await request(app).post('/api/public/taches/echeances').set('Authorization', 'Bearer mauvaise')).status).toBe(401);
+    const r = await request(app).post('/api/public/taches/echeances').set('Authorization', `Bearer ${cle}`);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+  });
+
   it('reçoit les tickets des applications et y répond depuis la console', async () => {
     const { createHmac } = await import('node:crypto');
     const cle = createHmac('sha256', process.env.CONSOLE_SECRET_MAITRE!).update('ibtech-plateforme:ibschool').digest('hex');
@@ -220,6 +228,7 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
     await request(app).post(`/api/cs/tickets/${t.body.id}/messages`).set(h('ibrahim', true)).send({ texte: 'Vérifier les coefficients', interne: true }).expect(201);
     const rep = await request(app).post(`/api/cs/tickets/${t.body.id}/messages`).set(h('ibrahim', true)).send({ texte: 'Les coefficients de 6e A étaient à zéro : corrigé.' });
     expect(rep.body.statut).toBe('ATTENTE_CLIENT');
+    expect(envois.at(-1)).toMatchObject({ canal: 'EMAIL', destinataires: [{ email: users.paul!.email }] });
     const fil = await request(app).get(`/api/public/assistance/tickets/${t.body.id}?structure=college-bonamoussadi`).set(p);
     expect(fil.body.messages.map((m: { texte: string }) => m.texte)).toEqual(['Les moyennes de 6e A ne s’affichent pas', 'Les coefficients de 6e A étaient à zéro : corrigé.']);
     expect(fil.body).toMatchObject({ statut: 'ATTENTE_CLIENT', enAttenteDeVous: true });
@@ -288,5 +297,18 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
     expect((await request(app).post('/api/e/Client').set(h('ibrahim', true)).send({ nom: 'Pirate', proprietaireId: 'u-eve' })).status).toBe(400);
     expect((await request(app).patch(`/api/e/Facture/${ids.facture}`).set(h('ibrahim', true)).send({ statut: 'ANNULEE' })).status).toBe(409);
     expect((await request(app).delete(`/api/e/Abonnement/${ids.ab}`).set(h('ibrahim', true))).status).toBe(409);
+  });
+  it('rattache une structure existante sans la recréer', async () => {
+    const formules = (await request(app).get('/api/e/Formule?pageSize=100').set(h('ibrahim', true))).body.data as { id: string; code: string; produitId: string }[];
+    const entreprise = formules.find((f) => f.code === 'ENTREPRISE')!;
+    // Rattacher une structure qui existe déjà dans le produit : pas de création, l'abonnement est poussé
+    const avant = appels.filter((x) => x.m === 'creer').length;
+    const demo = await request(app).post('/api/e/Client').set(h('ibrahim', true)).send({ nom: 'IBTech (démonstration)', type: 'AUTRE' });
+    expect(demo.status, JSON.stringify(demo.body)).toBe(201);
+    const rat = await request(app).post('/api/cs/abonnements').set(h('ibrahim', true)).send({ clientId: demo.body.id, formuleId: entreprise.id, etablissement: 'Démo IBTech', slug: 'demo-ibtech', statut: 'ACTIF', cycle: 'ANNUEL', mois: 12, existante: true });
+    expect(rat.status, JSON.stringify(rat.body)).toBe(201);
+    expect(appels.filter((x) => x.m === 'creer').length).toBe(avant);
+    expect(appels.at(-1)).toMatchObject({ m: 'maj', slug: 'demo-ibtech', corps: { statut: 'ACTIF', formule: 'ENTREPRISE' } });
+    expect((await request(app).post('/api/cs/abonnements').set(h('ibrahim', true)).send({ clientId: demo.body.id, formuleId: entreprise.id, etablissement: 'X', slug: 'autre-x' })).status).toBe(400);
   });
 });

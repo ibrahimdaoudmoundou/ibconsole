@@ -23,7 +23,7 @@ export function NouvelAbonnement() {
   const clients = useQuery({ queryKey: ['e', 'Client', 'tous'], queryFn: () => api<Page<Client>>('/e/Client?page=1&pageSize=200') });
   const produits = useQuery({ queryKey: ['e', 'Produit', 'tous'], queryFn: () => api<Page<Produit>>('/e/Produit?page=1&pageSize=100') });
   const formules = useQuery({ queryKey: ['e', 'Formule', 'tous'], queryFn: () => api<Page<Formule>>('/e/Formule?page=1&pageSize=200') });
-  const [f, setF] = useState({ clientId: sp.get('client') ?? '', produitId: '', formuleId: '', etablissement: '', slug: '', statut: 'ESSAI', cycle: 'MENSUEL', mois: 1, email: '', nom: '' });
+  const [f, setF] = useState({ clientId: sp.get('client') ?? '', produitId: '', formuleId: '', etablissement: '', slug: '', statut: 'ESSAI', cycle: 'MENSUEL', mois: 1, email: '', nom: '', existante: false });
   const [profil, setProfil] = useState<Profil>(PROFIL_VIDE);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -37,7 +37,7 @@ export function NouvelAbonnement() {
     try {
       await api('/cs/abonnements', { method: 'POST', body: JSON.stringify({
         clientId: f.clientId, formuleId: f.formuleId, etablissement: f.etablissement, slug: f.slug, statut: f.statut, cycle: f.cycle, mois: Number(f.mois),
-        responsable: { email: f.email || client?.email || '', nom: f.nom || client?.contact || null },
+        responsable: f.existante && !(f.email || client?.email) ? null : { email: f.email || client?.email || '', nom: f.nom || client?.contact || null }, existante: f.existante,
         ville: profil.ville || client?.ville || null, telephone: profil.telephone || client?.telephone || null,
         profil: { sigle: profil.sigle, adresse: profil.adresse, email: profil.email, siteWeb: profil.siteWeb, niu: profil.niu, logo: profil.logo, couleur: profil.couleur },
       }) });
@@ -63,7 +63,9 @@ export function NouvelAbonnement() {
         </label>
         <label><span className="label">Nom de l'établissement</span><input className="input" required minLength={2} value={f.etablissement} onChange={(e) => setF({ ...f, etablissement: e.target.value, slug: slugDe(e.target.value) })} /></label>
         <label><span className="label">Identifiant dans l'application</span><input className="input montant" required pattern="[a-z0-9][a-z0-9\-]{1,62}" value={f.slug} onChange={(e) => setF({ ...f, slug: e.target.value.toLowerCase() })} /></label>
-        <label><span className="label">E-mail du responsable</span><input className="input" type="email" required value={f.email || client?.email || ''} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
+        <label className="md:col-span-2 flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={f.existante} onChange={(e) => setF({ ...f, existante: e.target.checked })} />
+          <span><span className="font-medium">La structure existe déjà dans l’application</span><span className="block text-ink-soft">Créée avant la console ou installée sous licence : on la rattache à ce client et la console reprend son abonnement, sans rien recréer.</span></span></label>
+        <label><span className="label">E-mail du responsable</span><input className="input" type="email" required={!f.existante} value={f.email || client?.email || ''} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
         <label><span className="label">Nom du responsable</span><input className="input" value={f.nom || client?.contact || ''} onChange={(e) => setF({ ...f, nom: e.target.value })} /></label>
         <fieldset className="md:col-span-2 grid gap-3 sm:grid-cols-3">
           <label><span className="label">Démarrage</span><select className="input" value={f.statut} onChange={(e) => setF({ ...f, statut: e.target.value })}><option value="ESSAI">Essai gratuit (30 j)</option><option value="ACTIF">Abonnement payé</option></select></label>
@@ -77,7 +79,7 @@ export function NouvelAbonnement() {
           <ChampsProfil f={{ ...profil, nom: f.etablissement }} setF={(p) => setProfil(p)} sansNom />
         </fieldset>
         {err && <p role="alert" className="md:col-span-2 text-sm text-danger">{err}</p>}
-        <div className="md:col-span-2 flex gap-3"><button className="btn-primary" disabled={busy}>{busy ? 'Création dans l’application… (jusqu’à une minute)' : 'Créer l’abonnement'}</button><Link to={f.clientId ? `/clients/${f.clientId}` : '/'} className="btn-ghost">Annuler</Link></div>
+        <div className="md:col-span-2 flex gap-3"><button className="btn-primary" disabled={busy}>{busy ? 'Liaison avec l’application… (jusqu’à une minute)' : f.existante ? 'Rattacher la structure' : 'Créer l’abonnement'}</button><Link to={f.clientId ? `/clients/${f.clientId}` : '/'} className="btn-ghost">Annuler</Link></div>
       </form>
     </div>
   );

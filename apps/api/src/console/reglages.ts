@@ -22,3 +22,6 @@ export const reglages = env;
 
 /** Clé de l'API plateforme d'un produit (à poser dans CONSOLE_CLE du produit). */
 export const cleProduit = (code: string) => (env.CONSOLE_SECRET_MAITRE ? createHmac('sha256', env.CONSOLE_SECRET_MAITRE).update(`ibtech-plateforme:${code}`).digest('hex') : null);
+
+/** Clé des tâches planifiées (passage des échéances chaque nuit), tirée du secret maître. */
+export const cleTaches = () => (env.CONSOLE_SECRET_MAITRE ? createHmac('sha256', env.CONSOLE_SECRET_MAITRE).update('ibtech-taches:echeances').digest('hex') : null);

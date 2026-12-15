@@ -19,6 +19,7 @@ import { canWrite } from '../tenancy/tenant.js';
 import { ajouterJours, jourDouala } from './dates.js';
 import { cleProduit } from './reglages.js';
 import { orgIbtech } from './service.js';
+import { envoyerMessage } from './messages.js';
 
 export const STATUTS_TICKET = ['OUVERT', 'EN_COURS', 'ATTENTE_CLIENT', 'RESOLU', 'FERME'] as const;
 const maintenant = () => new Date().toISOString();
@@ -155,6 +156,13 @@ export function equipeRouter(db: Db) {
     const statut = b.statut ?? (b.interne ? (t.statut === 'OUVERT' ? 'EN_COURS' : t.statut) : 'ATTENTE_CLIENT');
     await db.update(tTicket).set({ statut, aRepondre: b.interne ? t.aRepondre : false, dernierMessage: b.interne ? t.dernierMessage : maintenant(), reponse: b.interne ? t.reponse : b.texte, updatedAt: maintenant() }).where(eq(tTicket.id, id));
     await db.insert(journal).values({ organisationId: req.org!.id, userId: req.user!.id, action: 'UPDATE', entite: 'Ticket', entiteId: id, details: { action: b.interne ? 'note' : 'reponse', statut } });
+    // Le client est prévenu par e-mail de la réponse (si l'envoi d'e-mails est configuré) ; l'échec n'empêche pas la réponse
+    if (!b.interne && t.auteurEmail) {
+      const [p] = t.produitId ? await db.select({ nom: tProduit.nom, adresse: tProduit.adresse }).from(tProduit).where(eq(tProduit.id, t.produitId)) : [];
+      const ou = p ? `dans ${p.nom}, menu « Assistance IBTech »${p.adresse ? ` (${p.adresse}/assistance/${t.id})` : ''}` : 'dans votre espace client IBTech';
+      await envoyerMessage({ canal: 'EMAIL', destinataires: [{ nom: t.auteur, email: t.auteurEmail }], objet: `IBTech a répondu : ${t.objet} (${t.numero})`,
+        corps: `Bonjour ${t.auteur ?? ''},\n\nIBTech a répondu à votre demande « ${t.objet} » :\n\n${b.texte}\n\nPour répondre ou suivre la demande, ouvrez-la ${ou}.\n\nL'équipe IBTech` }).catch(() => undefined);
+    }
     res.status(201).json({ ok: true, statut });
   });
 

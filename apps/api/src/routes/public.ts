@@ -16,15 +16,25 @@ import { tDemande, tProduit } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
 import { nextNumber } from '../lib/numbering.js';
 import { fournisseurPaiement } from '../payments/index.js';
-import { assurerCatalogue, cataloguePublic, orgIbtech } from '../console/service.js';
+import { assurerCatalogue, cataloguePublic, orgIbtech, passerEcheances } from '../console/service.js';
 import { paiementDepuisNotification, verifierPaiement } from '../console/paiements.js';
 import { HttpError } from '../lib/http.js';
+import { timingSafeEqual } from 'node:crypto';
 import { produitsRouter } from '../console/assistance.js';
+import { cleTaches } from '../console/reglages.js';
 
 const ORIGINES = /^https:\/\/([a-z0-9-]+\.)*ibtech\.click$|^http:\/\/localhost(:\d+)?$/;
 
 export function publicRouter(db: Db) {
   const r = Router();
+  // Tâche de nuit (planificateur externe) : rappels J-7/J-1, retards, suspensions. Clé dérivée du secret maître.
+  r.post('/taches/echeances', async (req, res) => {
+    const attendu = cleTaches();
+    const recu = (req.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
+    if (!attendu || recu.length !== attendu.length || !timingSafeEqual(Buffer.from(recu), Buffer.from(attendu))) throw new HttpError(401, 'Clé de tâche invalide');
+    const org = await orgIbtech(db);
+    res.json(await passerEcheances(db, org.id));
+  });
   // Tickets d'assistance envoyés par les applications (serveur à serveur, clé du produit)
   r.use('/assistance', produitsRouter(db));
   r.use(['/catalogue', '/demandes'], cors({ origin: (o, cb) => cb(null, !o || ORIGINES.test(o)), methods: ['GET', 'POST'], maxAge: 86400 }));

@@ -27,7 +27,7 @@ import { nextNumber } from '../lib/numbering.js';
 import { canWrite } from '../tenancy/tenant.js';
 import { ajouterJours, ajouterMois, jourDouala } from '../console/dates.js';
 import { envoyerMessage } from '../console/messages.js';
-import { produits } from '../console/produits.js';
+import { ErreurProduit, produits } from '../console/produits.js';
 import { assurerCatalogue, confirmerPaiement, contexteAbonnement, facturerRenouvellement, ficheClient, passerEcheances, synchroniser } from '../console/service.js';
 import { facturePdf } from '../console/facture-pdf.js';
 import { exigerIbkeys } from '../console/identites.js';
@@ -99,10 +99,13 @@ export function customRouter(db: Db) {
       clientId: z.uuid(), formuleId: z.uuid(), etablissement: z.string().trim().min(2).max(160),
       slug: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{1,62}$/), statut: z.enum(['ESSAI', 'ACTIF']).default('ESSAI'),
       cycle: z.enum(['MENSUEL', 'ANNUEL']).default('MENSUEL'), mois: z.number().int().min(1).max(36).default(1),
-      responsable: z.object({ email: z.email().toLowerCase(), nom: z.string().trim().max(160).nullish() }),
+      responsable: z.object({ email: z.email().toLowerCase(), nom: z.string().trim().max(160).nullish() }).nullish(),
       ville: z.string().trim().max(120).nullish(), telephone: z.string().trim().max(32).nullish(),
       profil: profilSchema.omit({ nom: true, ville: true, telephone: true }).nullish(),
+      /** La structure existe déjà dans l'application (créée avant la console, ou installée sous licence) : on la rattache. */
+      existante: z.boolean().default(false),
     }).parse(req.body);
+    if (!b.existante && !b.responsable) throw new HttpError(400, 'E-mail du responsable requis pour créer la structure');
     const [formule] = await db.select().from(tFormule).where(and(eq(tFormule.organisationId, orgId), eq(tFormule.id, b.formuleId)));
     if (!formule) throw new HttpError(404, 'Formule introuvable');
     const [produit] = await db.select().from(tProduit).where(eq(tProduit.id, formule.produitId));
@@ -112,11 +115,20 @@ export function customRouter(db: Db) {
     if (pris) throw new HttpError(409, 'Identifiant déjà utilisé pour ce produit');
     const jour = jourDouala();
     const fin = b.statut === 'ESSAI' ? ajouterJours(jour, 30) : ajouterMois(jour, b.mois);
-    await produits().creerStructure({ code: produit!.code, apiUrl: produit!.apiUrl }, { slug: b.slug, nom: b.etablissement, ville: b.ville ?? client.ville, telephone: b.telephone ?? client.telephone, responsable: { email: b.responsable.email, nom: b.responsable.nom ?? null }, abonnement: { statut: b.statut, fin, formule: formule.code, utilisateursMax: formule.utilisateursMax ?? null }, profil: b.profil ?? null })
-      .catch((e) => { throw new HttpError(502, e instanceof Error ? e.message : String(e)); });
+    const cible = { code: produit!.code, apiUrl: produit!.apiUrl };
+    const abo = { statut: b.statut, fin, formule: formule.code, utilisateursMax: formule.utilisateursMax ?? null };
+    const echec = (e: unknown) => { throw new HttpError(502, e instanceof Error ? e.message : String(e)); };
+    if (b.existante) {
+      // Rattachement : la structure doit exister ; la console prend la main sur son abonnement
+      await produits().resume(cible, b.slug).catch((e) => { throw new HttpError(e instanceof ErreurProduit && e.status === 404 ? 404 : 502, e instanceof ErreurProduit && e.status === 404 ? `Aucune structure « ${b.slug} » dans ${produit!.nom}` : String(e instanceof Error ? e.message : e)); });
+      await produits().majAbonnement(cible, b.slug, abo).catch(echec);
+      if (b.profil) await produits().majProfil(cible, b.slug, b.profil).catch(echec);
+    } else {
+      await produits().creerStructure(cible, { slug: b.slug, nom: b.etablissement, ville: b.ville ?? client.ville, telephone: b.telephone ?? client.telephone, responsable: { email: b.responsable!.email, nom: b.responsable!.nom ?? null }, abonnement: abo, profil: b.profil ?? null }).catch(echec);
+    }
     const numero = await nextNumber(db, orgId, 'Abonnement.numero', 'ABO');
     const [ab] = await db.insert(tAbonnement).values({ organisationId: orgId, createdBy: req.user!.id, numero, clientId: client.id, produitId: produit!.id, formuleId: formule.id, etablissement: b.etablissement, slug: b.slug, statut: b.statut, cycle: b.cycle, debut: jour, fin, montant: b.cycle === 'ANNUEL' ? formule.prixAnnuel : formule.prixMensuel, synchroLe: new Date().toISOString() }).returning();
-    await db.insert(journal).values({ organisationId: orgId, userId: req.user!.id, action: 'CREATE', entite: 'Abonnement', entiteId: ab!.id, details: { par: req.user!.name, produit: produit!.code, slug: b.slug } });
+    await db.insert(journal).values({ organisationId: orgId, userId: req.user!.id, action: 'CREATE', entite: 'Abonnement', entiteId: ab!.id, details: { par: req.user!.name, produit: produit!.code, slug: b.slug, rattachement: b.existante } });
     res.status(201).json(ab);
   });
 
