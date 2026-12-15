@@ -171,16 +171,23 @@ export const tTicket = pgTable(
   {
   ...baseColumns(),
     numero: varchar({ length: 255 }),
-    clientId: uuid().references((): AnyPgColumn => tClient.id, { onDelete: 'restrict' }).notNull(),
     produitId: uuid().references((): AnyPgColumn => tProduit.id, { onDelete: 'restrict' }),
+    etablissement: varchar({ length: 255 }),
+    etablissementSlug: varchar({ length: 255 }),
+    clientId: uuid().references((): AnyPgColumn => tClient.id, { onDelete: 'restrict' }),
+    abonnementId: uuid().references((): AnyPgColumn => tAbonnement.id, { onDelete: 'restrict' }),
     objet: varchar({ length: 255 }).notNull(),
     description: text().notNull(),
     priorite: varchar({ length: 40 }).notNull(),
     statut: varchar({ length: 40 }).notNull(),
+    origine: varchar({ length: 40 }),
     auteur: varchar({ length: 255 }),
+    auteurEmail: varchar({ length: 255 }),
+    aRepondre: boolean().default(false),
+    dernierMessage: timestamp({ withTimezone: true, mode: 'string' }),
     reponse: text(),
   },
-  (t) => [index().on(t.organisationId, t.createdAt), index().on(t.clientId), index().on(t.produitId), uniqueIndex().on(t.organisationId, t.numero)],
+  (t) => [index().on(t.organisationId, t.createdAt), index().on(t.produitId), index().on(t.clientId), index().on(t.abonnementId), uniqueIndex().on(t.organisationId, t.numero)],
 );
 
 /** Communication */

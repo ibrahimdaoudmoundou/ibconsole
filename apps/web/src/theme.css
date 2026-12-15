@@ -13,7 +13,7 @@
 @font-face { font-family: "Sometype Mono"; font-style: normal; font-display: swap; font-weight: 400; src: url("/fonts/sometype-mono-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Sometype Mono"; font-style: normal; font-display: swap; font-weight: 700; src: url("/fonts/sometype-mono-latin-700-normal.woff2") format("woff2"); }
 
-@theme {
+@theme static {
   --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Libre Caslon Text", ui-serif, Georgia, serif;
   --font-mono: "Sometype Mono", ui-monospace, monospace;
@@ -38,6 +38,21 @@
   --color-mist: oklch(0.975 0.012 150);
   --color-surface: oklch(0.995 0.004 150);
   --color-pale: oklch(0.945 0.018 150);
+  /* Sections de la console : une teinte par famille de pages (menu, onglets, en-têtes), sur le même papier */
+  --color-s-pilotage: oklch(0.44 0.1 160);
+  --color-s-pilotage-50: oklch(0.95 0.03 160);
+  --color-s-ventes: oklch(0.5 0.12 65);
+  --color-s-ventes-50: oklch(0.96 0.04 75);
+  --color-s-commercial: oklch(0.5 0.15 35);
+  --color-s-commercial-50: oklch(0.955 0.03 35);
+  --color-s-catalogue: oklch(0.47 0.09 240);
+  --color-s-catalogue-50: oklch(0.955 0.02 240);
+  --color-s-assistance: oklch(0.47 0.13 330);
+  --color-s-assistance-50: oklch(0.955 0.03 330);
+  --color-s-identites: oklch(0.45 0.12 275);
+  --color-s-identites-50: oklch(0.955 0.025 275);
+  --color-s-admin: oklch(0.42 0.025 160);
+  --color-s-admin-50: oklch(0.95 0.01 160);
   --radius-card: 2px;
   --radius-control: 2px;
   --radius-chip: 2px;
@@ -54,6 +69,7 @@
 /* Boutons à contour épais ; l'action principale est pleine (hors couche : prend le pas sur la charte) */
 .btn-primary, .btn-accent { background-color: var(--color-teal); color: #fff; border: 2px solid var(--color-teal); }
 .btn-primary:hover:not(:disabled), .btn-accent:hover:not(:disabled) { background-color: var(--color-teal-600); border-color: var(--color-teal-600); }
+.btn-danger-plein { background-color: var(--color-danger); color: #fff; border: 2px solid var(--color-danger); }
 .btn-ghost { border: 2px solid var(--color-navy-950); color: var(--color-navy-950); background: transparent; }
 .btn-ghost:hover:not(:disabled) { background-color: var(--color-pale); }
 

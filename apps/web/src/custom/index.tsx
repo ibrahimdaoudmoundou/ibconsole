@@ -11,6 +11,8 @@ import { Pilotage } from '../console/Pilotage';
 import { FicheClient } from '../console/FicheClient';
 import { AccesEtablissement, Application, Applications, CompteIbkeys } from '../console/Identites';
 import { EspaceClient, Essai } from '../console/EspaceClient';
+import { Assistance } from '../console/Assistance';
+import { Coquille as CoquilleConsole } from '../console/Coquille';
 import { NouvelAbonnement, PanneauAbonnement, PanneauClient, PanneauCommunication, PanneauDemande, PanneauFacture, PanneauLicence } from '../console/Gestes';
 
 /** `roles` : rôles qui voient le lien (absent = tous). */
@@ -21,6 +23,8 @@ export const customRoutes: RouteObject[] = [
   { path: 'clients/:id', element: <FicheClient /> },
   { path: 'acces/:id', element: <AccesEtablissement /> },
   { path: 'abonnements/nouveau', element: <NouvelAbonnement /> },
+  { path: 'assistance', element: <Assistance /> },
+  { path: 'assistance/:id', element: <Assistance /> },
   { path: 'identites', element: <Applications /> },
   { path: 'identites/app/:clientId', element: <Application /> },
   { path: 'identites/compte/:id', element: <CompteIbkeys /> },
@@ -45,3 +49,6 @@ export const entityActions: Record<string, ComponentType> = {};
 
 /** Comptes sans structure dans la console : l'espace client IBTech. */
 export const SansStructure = EspaceClient;
+
+/** En-tête et menu propres à la console (barre du haut, menu par familles, cloche, compte). */
+export const Coquille = CoquilleConsole;

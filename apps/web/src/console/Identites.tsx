@@ -13,7 +13,7 @@ import { ExternalLink, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { api } from '../lib/api';
 import { useSession } from '../lib/session';
 import { ProfilEtablissement } from './ProfilEtablissement';
-import { Bloc, date, dateHeure, Entete, erreur, Tampon, useAction, Vide } from './commun';
+import { Bloc, date, dateHeure, Entete, erreur, Onglets, Tampon, useAction, useOnglet, Vide } from './commun';
 
 interface Etat { configure: boolean; liens: { comptes: string; evenements: string } }
 interface App { id: string; clientId: string; nom: string; type: string; actif: boolean; adresse: string | null; lien: string; produit: { code: string; nom: string; abonnements: number } | null }
@@ -75,16 +75,18 @@ export function Applications() {
 
 export function Application() {
   const { clientId = '' } = useParams();
+  const [onglet, choisir] = useOnglet('comptes');
   const d = useQuery({ queryKey: ['cs-ibkeys-app', clientId], queryFn: () => api<{ application: App & { lienRoles: string }; roles: string[]; comptes: Compte[]; connexions: Connexion[] }>(`/cs/identites/applications/${clientId}`) });
   if (d.error) return <p role="alert" className="text-danger">{erreur(d.error)}</p>;
   if (!d.data) return <p className="text-ink-soft">Lecture d'IBKeys…</p>;
   const { application: a, roles, comptes, connexions } = d.data;
   return (
-    <div className="space-y-10">
+    <div>
       <Entete surtitre={`IBKeys · ${a.clientId}`} titre={a.nom} actions={<><LienIbkeys href={a.lien}>Réglages</LienIbkeys><LienIbkeys href={a.lienRoles}>Rôles</LienIbkeys></>}>
         <p className="mt-2 text-sm text-ink-soft">Rôles : {roles.join(', ') || 'aucun'}</p>
       </Entete>
-      <div className="grid gap-10 lg:grid-cols-[3fr_2fr]">
+      <Onglets courant={onglet} choisir={choisir} onglets={[{ cle: 'comptes', label: 'Comptes', compte: comptes.length }, { cle: 'connexions', label: 'Connexions récentes', compte: connexions.length }]} />
+      {onglet === 'comptes' && (
         <Bloc titre={`Comptes ayant un rôle (${comptes.length})`}>
           {comptes.length ? (
             <ul className="divide-y divide-regle text-sm">
@@ -92,9 +94,8 @@ export function Application() {
             </ul>
           ) : <Vide>Aucun compte n'a encore de rôle dans cette application. Les membres des structures sont gérés par établissement (Clients › Accès et rôles).</Vide>}
         </Bloc>
-        <Bloc titre="Connexions récentes"><Connexions xs={d.data.connexions} /></Bloc>
-      </div>
-      <p className="sr-only">{connexions.length}</p>
+      )}
+      {onglet === 'connexions' && <Bloc titre="Connexions récentes"><Connexions xs={connexions} /></Bloc>}
     </div>
   );
 }
@@ -110,18 +111,25 @@ export function CompteIbkeys() {
   const act = useAction([['cs-ibkeys-compte', id]], (a) => [`/cs/identites/comptes/${id}/${a}`]);
   const [app, setApp] = useState('');
   const [role, setRole] = useState('');
+  const [onglet, choisir] = useOnglet('securite');
   const roleAct = useAction([['cs-ibkeys-compte', id]], (retirer) => [`/cs/identites/comptes/${id}/roles`, { application: app, role, retirer: !!retirer }]);
   if (d.error) return <p role="alert" className="text-danger">{erreur(d.error)}</p>;
   if (!d.data) return <p className="text-ink-soft">Lecture d'IBKeys…</p>;
   const c = d.data.compte;
   const faire = (a: string, question: string) => { if (window.confirm(question)) act.mutate(a, { onSuccess: (r) => setMdp((r as { motDePasse?: string }).motDePasse ?? null) }); };
   return (
-    <div className="space-y-10">
+    <div>
       <Entete surtitre="Compte IBKeys" titre={c.nom} actions={<LienIbkeys href={c.lien} />}>
         <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink-soft">{c.email ?? c.identifiant}{c.actif ? null : <Tampon s="SUSPENDU" />}{c.emailVerifie ? ' · e-mail vérifié' : ' · e-mail non vérifié'} · créé le {date(c.creeLe)}</p>
       </Entete>
-      <div className="grid gap-10 lg:grid-cols-2">
-        <Bloc titre="Sécurité">
+      <Onglets courant={onglet} choisir={choisir} onglets={[
+        { cle: 'securite', label: 'Sécurité', alerte: !c.doubleAuth, compte: c.doubleAuth ? undefined : 1 },
+        { cle: 'roles', label: 'Rôles par application', compte: Object.keys(c.rolesParApplication).length },
+        { cle: 'sessions', label: 'Sessions', compte: c.sessions.length },
+        { cle: 'connexions', label: 'Connexions récentes' },
+      ]} />
+      <div className="max-w-3xl">
+        {onglet === 'securite' && <Bloc titre="Sécurité">
           <dl className="divide-y divide-regle text-sm">
             <div className="flex justify-between py-2.5"><dt>Double authentification (IBAuth)</dt><dd className={c.doubleAuth ? 'font-semibold text-teal-600' : 'font-semibold text-danger'}>{c.doubleAuth ? 'activée' : 'non configurée'}</dd></div>
             <div className="flex justify-between py-2.5"><dt>Clé de sécurité / empreinte</dt><dd>{c.cleSecurite ? 'oui' : 'non'}</dd></div>
@@ -138,8 +146,8 @@ export function CompteIbkeys() {
           )}
           {mdp && <p role="status" className="mt-3 border-2 border-navy-950 bg-white px-3 py-2 text-sm">Mot de passe provisoire : <span className="montant select-all font-bold">{mdp}</span> — transmettez-le en main propre ; il ne sera plus affiché.</p>}
           {act.error ? <p role="alert" className="mt-2 text-sm text-danger">{erreur(act.error)}</p> : null}
-        </Bloc>
-        <Bloc titre="Rôles par application">
+        </Bloc>}
+        {onglet === 'roles' && <Bloc titre="Rôles par application">
           {Object.keys(c.rolesParApplication).length ? (
             <ul className="divide-y divide-regle text-sm">{Object.entries(c.rolesParApplication).map(([a, rs]) => <li key={a} className="flex justify-between gap-2 py-2.5"><span className="montant">{a}</span><span>{rs.join(', ')}</span></li>)}</ul>
           ) : <Vide>Aucun rôle d'application IBKeys (les rôles dans un établissement sont gérés par le produit).</Vide>}
@@ -152,11 +160,11 @@ export function CompteIbkeys() {
               {roleAct.error ? <p role="alert" className="w-full text-danger">{erreur(roleAct.error)}</p> : null}
             </form>
           )}
-        </Bloc>
-        <Bloc titre="Sessions ouvertes">
+        </Bloc>}
+        {onglet === 'sessions' && <Bloc titre="Sessions ouvertes">
           {c.sessions.length ? <ul className="divide-y divide-regle text-sm">{c.sessions.map((s, i) => <li key={i} className="py-2.5">{s.applications.join(', ') || '—'}<span className="montant block text-ink-soft">depuis {dateHeure(s.debut)} · dernière activité {dateHeure(s.derniere)} · {s.ip}</span></li>)}</ul> : <Vide>Aucune session ouverte.</Vide>}
-        </Bloc>
-        <Bloc titre="Connexions récentes"><Connexions xs={d.data.connexions} /></Bloc>
+        </Bloc>}
+        {onglet === 'connexions' && <Bloc titre="Connexions récentes"><Connexions xs={d.data.connexions} /></Bloc>}
       </div>
     </div>
   );
@@ -170,26 +178,28 @@ export function AccesEtablissement() {
   const { id = '' } = useParams();
   const d = useQuery({ queryKey: ['cs-acces', id], queryFn: () => api<Acces>(`/cs/identites/abonnements/${id}`) });
   const [f, setF] = useState({ email: '', nom: '', role: '' });
+  const [onglet, choisir] = useOnglet('membres');
   const inviter = useAction([['cs-acces', id]], () => [`/cs/identites/abonnements/${id}/membres`, { email: f.email, nom: f.nom || null, role: f.role }]);
   if (d.error) return <p role="alert" className="text-danger">{erreur(d.error)}</p>;
   if (!d.data) return <p className="text-ink-soft">Lecture de l'établissement dans {''}le produit…</p>;
   const x = d.data;
   const personnel = x.membres.filter((m) => m.actif && !x.roles.externes.includes(m.role)).length;
   return (
-    <div className="space-y-10">
-      <p className="text-sm"><Link to={`/clients/${x.client.id}`} className="underline">← {x.client.nom}</Link></p>
+    <div>
+      <p className="mb-3 text-sm"><Link to={`/clients/${x.client.id}`} className="underline">← {x.client.nom}</Link></p>
       <Entete surtitre={`${x.produit.nom} · ${x.abonnement.numero}`} titre={x.abonnement.etablissement} actions={x.produit.adresse ? <a className="btn-ghost" href={x.produit.adresse} target="_blank" rel="noreferrer">Ouvrir {x.produit.nom}</a> : undefined}>
         <p className="mt-2 text-sm text-ink-soft">Formule {x.formule.nom} : <span className="montant">{personnel}</span> utilisateur(s) sur {x.formule.utilisateursMax ?? 'illimité'} · identifiant <span className="montant">{x.abonnement.slug}</span></p>
       </Entete>
-      {!x.ibkeysConfigure && <NonConfigure />}
-      <ProfilEtablissement abonnementId={id} produit={x.produit.nom} />
-      <Bloc titre="Membres de l'établissement">
+      <Onglets courant={onglet} choisir={choisir} onglets={[{ cle: 'membres', label: 'Membres', compte: x.membres.length }, { cle: 'inviter', label: 'Inviter' }, { cle: 'identite', label: 'Identité de l’établissement' }]} />
+      {!x.ibkeysConfigure && <div className="mb-6"><NonConfigure /></div>}
+      {onglet === 'identite' && <ProfilEtablissement abonnementId={id} produit={x.produit.nom} />}
+      {onglet === 'membres' && <Bloc titre="Membres de l'établissement">
         <table className="w-full text-sm">
           <thead><tr className="border-b border-navy-950"><th className="colonne py-2 text-left">Personne</th><th className="colonne py-2 text-left">Rôle dans {x.produit.nom}</th><th className="colonne py-2 text-left">Compte IBKeys</th><th className="colonne py-2" /></tr></thead>
           <tbody>{x.membres.map((m) => <LigneMembre key={m.id} m={m} roles={[...x.roles.personnel, ...x.roles.externes]} abonnementId={id} />)}</tbody>
         </table>
-      </Bloc>
-      <Bloc titre="Inviter une personne">
+      </Bloc>}
+      {onglet === 'inviter' && <Bloc titre="Inviter une personne">
         <form className="flex flex-wrap items-end gap-2 text-sm" onSubmit={(e) => { e.preventDefault(); inviter.mutate(undefined, { onSuccess: () => setF({ email: '', nom: '', role: '' }) }); }}>
           <label className="min-w-56 flex-1"><span className="label">E-mail</span><input type="email" required className="input" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
           <label className="min-w-48"><span className="label">Nom</span><input className="input" value={f.nom} onChange={(e) => setF({ ...f, nom: e.target.value })} /></label>
@@ -198,7 +208,7 @@ export function AccesEtablissement() {
           {inviter.error ? <p role="alert" className="w-full text-danger">{erreur(inviter.error)}</p> : null}
           <p className="w-full text-ink-soft">La personne se connecte avec son compte IBKeys (même e-mail) : elle est rattachée à l'établissement dès sa première connexion.</p>
         </form>
-      </Bloc>
+      </Bloc>}
     </div>
   );
 }

@@ -3,7 +3,7 @@
  * Création de structure par la console, idempotence, mise à jour d'abonnement, lecture seule à l'échéance,
  * limite d'utilisateurs de la formule.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import path from 'node:path';
 import pg from 'pg';
@@ -95,6 +95,26 @@ describe.skipIf(!base)('API plateforme', () => {
     const d = await request(app).put('/api/structure').set(h('resp')).send({ telephone: '677 00 00 00', siteWeb: '', couleur: null });
     expect(d.status, JSON.stringify(d.body)).toBe(200);
     expect(d.body).toMatchObject({ sigle: 'GSP', telephone: '677 00 00 00', siteWeb: null, couleur: null });
+  });
+
+  it('relaie les tickets d’assistance vers IBTech Console avec la clé du produit', async () => {
+    const appels: { url: string; init: RequestInit }[] = [];
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      appels.push({ url, init });
+      return new Response(JSON.stringify(init.method === 'POST' ? { id: '0b6f2b0e-6d1c-4c8e-9f5a-2f8a3c1d9e70', numero: 'TIC-1', statut: 'OUVERT' } : []), { status: init.method === 'POST' ? 201 : 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    try {
+      const h = { Authorization: 'Bearer resp', 'X-Organisation': 'client-essai' };
+      const t = await request(app).post('/api/assistance').set(h).send({ objet: 'Impression des reçus', description: 'Le reçu ne s’ouvre pas', priorite: 'HAUTE' });
+      expect(t.status, JSON.stringify(t.body)).toBe(201);
+      expect(appels[0]!.url).toMatch(/\/api\/public\/assistance\/tickets$/);
+      const entetes = appels[0]!.init.headers as Record<string, string>;
+      expect(entetes).toMatchObject({ Authorization: `Bearer ${CLE}`, 'X-Produit': spec.slug });
+      expect(JSON.parse(String(appels[0]!.init.body))).toMatchObject({ objet: 'Impression des reçus', priorite: 'HAUTE', structure: { slug: 'client-essai' }, auteur: { email: 'resp@client.cm' } });
+      expect((await request(app).get('/api/assistance').set(h)).status).toBe(200);
+      expect(appels[1]!.url).toContain('/tickets?structure=client-essai');
+      expect((await request(app).post('/api/assistance').set(h).send({ objet: 'x' })).status).toBe(400);
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it('passe en lecture seule après la grâce, et revient au renouvellement', async () => {

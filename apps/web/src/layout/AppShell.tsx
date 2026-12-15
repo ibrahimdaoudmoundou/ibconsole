@@ -1,9 +1,9 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { BandeauAbonnement } from '../components/Abonnement';
 import { useTranslation } from 'react-i18next';
-import { Building2, LayoutDashboard, LogOut, Menu, Users, X } from 'lucide-react';
+import { Building2, LayoutDashboard, LifeBuoy, LogOut, Menu, Users, X } from 'lucide-react';
 import { peutLire, spec } from '@ibconsole/shared';
 import { Icon } from '../lib/icons';
 import { useLabel, setLangue } from '../lib/i18n';
@@ -65,12 +65,11 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             </div>
           </div>
         ))}
-        {isDirection && (
-          <div className="space-y-0.5 border-t border-white/10 pt-4">
-            <NavLink to="/equipe" className={link}><Users className="size-4" />{t('nav.team')}</NavLink>
-            <NavLink to="/structure" className={link}><Building2 className="size-4" />{t('nav.structure')}</NavLink>
-          </div>
-        )}
+        <div className="space-y-0.5 border-t border-white/10 pt-4">
+          {isDirection && <NavLink to="/equipe" className={link}><Users className="size-4" />{t('nav.team')}</NavLink>}
+          {isDirection && <NavLink to="/structure" className={link}><Building2 className="size-4" />{t('nav.structure')}</NavLink>}
+          <NavLink to="/assistance" className={link}><LifeBuoy className="size-4" />{t('nav.support')}</NavLink>
+        </div>
       </nav>
 
       <div className="border-t border-white/10 p-4">
@@ -130,6 +129,7 @@ function Topbar() {
             ))}
             {isDirection && <NavLink to="/equipe" className={onglet}><Users className="size-4" />{t('nav.team')}</NavLink>}
             {isDirection && <NavLink to="/structure" className={onglet}><Building2 className="size-4" />{t('nav.structure')}</NavLink>}
+            <NavLink to="/assistance" className={onglet}><LifeBuoy className="size-4" />{t('nav.support')}</NavLink>
           </nav>
           <div className="flex shrink-0 items-center gap-3 text-xs">
             <span className="max-w-36 truncate text-navy-300">{userName()}</span>
@@ -182,6 +182,7 @@ function Rail() {
         ))}
         {isDirection && <NavLink to="/equipe" className={({ isActive }) => bouton(isActive)}>{({ isActive }) => <>{trait(isActive)}<Users className="size-5" />{t('nav.team')}</>}</NavLink>}
         {isDirection && <NavLink to="/structure" className={({ isActive }) => bouton(isActive)}>{({ isActive }) => <>{trait(isActive)}<Building2 className="size-5" />{t('nav.structure')}</>}</NavLink>}
+        <NavLink to="/assistance" className={({ isActive }) => bouton(isActive)}>{({ isActive }) => <>{trait(isActive)}<LifeBuoy className="size-5" />{t('nav.support')}</>}</NavLink>
         <div className="mt-auto flex flex-col items-center gap-2 text-[11px] text-navy-300">
           <div className="flex overflow-hidden rounded-[var(--radius-control)] border border-white/15">
             {(['fr', 'en'] as const).map((l) => <button key={l} onClick={() => setLangue(l)} className={`px-1.5 py-0.5 uppercase ${i18n.language === l ? 'bg-teal text-white' : 'hover:text-white'}`}>{l}</button>)}
@@ -231,6 +232,9 @@ export function AppShell() {
   }
 
   document.title = `${org.nom} · ${spec.name}`;
+  // Un produit peut fournir sa propre coquille (en-tête, menu) : elle reçoit le contenu de la page
+  const Coquille = (extensions as { Coquille?: ComponentType<{ children: ReactNode }> }).Coquille;
+  if (Coquille) return <Coquille><BandeauAbonnement /><Outlet /></Coquille>;
   const haut = spec.ui?.navigation === 'topbar';
   const rail = spec.ui?.navigation === 'rail';
   return (

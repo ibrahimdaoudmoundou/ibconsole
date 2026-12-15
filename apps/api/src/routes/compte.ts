@@ -13,7 +13,7 @@ import { Router, type Request } from 'express';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
-import { tAbonnement, tClient, tFacture, tFormule, tLicence, tPaiement, tProduit, tTicket } from '../db/schema.js';
+import { tAbonnement, tClient, tFacture, tFormule, tLicence, tPaiement, tProduit, tTicket, ticketMessages } from '../db/schema.js';
 import { HttpError } from '../lib/http.js';
 import { nextNumber } from '../lib/numbering.js';
 import { cataloguePublic, assurerCatalogue, demarrerEssai, facturerRenouvellement, orgIbtech } from '../console/service.js';
@@ -107,8 +107,31 @@ export function compteRouter(db: Db) {
     const b = z.object({ clientId: z.uuid(), produitId: z.uuid().nullish(), objet: z.string().trim().min(3).max(200), description: z.string().trim().min(5).max(4000), priorite: z.enum(['NORMALE', 'HAUTE', 'BLOQUANTE']).default('NORMALE') }).parse(req.body);
     if (!clients.some((c) => c.id === b.clientId)) throw new HttpError(404, 'Client introuvable');
     const numero = await nextNumber(db, org.id, 'Ticket.numero', 'TIC');
-    const [t] = await db.insert(tTicket).values({ organisationId: org.id, createdBy: req.user!.id, numero, clientId: b.clientId, produitId: b.produitId ?? null, objet: b.objet, description: b.description, priorite: b.priorite, statut: 'OUVERT', auteur: req.user!.name || req.user!.email }).returning();
+    const qui = req.user!.name || req.user!.email || 'Client';
+    const [t] = await db.insert(tTicket).values({ organisationId: org.id, createdBy: req.user!.id, numero, clientId: b.clientId, produitId: b.produitId ?? null, objet: b.objet, description: b.description, priorite: b.priorite, statut: 'OUVERT', origine: 'ESPACE_CLIENT', auteur: qui, auteurEmail: req.user!.email ?? null, aRepondre: true, dernierMessage: new Date().toISOString() } as typeof tTicket.$inferInsert).returning();
+    await db.insert(ticketMessages).values({ organisationId: org.id, ticketId: t!.id, deIbtech: false, auteur: qui, texte: b.description });
     res.status(201).json(t);
+  });
+
+  /** Fil d'un ticket de l'espace client (sans les notes internes d'IBTech), et relance. */
+  async function ticketDuClient(req: Parameters<typeof mesClients>[1], id: string) {
+    const { org, clients } = await mesClients(db, req);
+    const [t] = await db.select().from(tTicket).where(and(eq(tTicket.organisationId, org.id), eq(tTicket.id, z.uuid().parse(id))));
+    if (!t || !clients.some((c) => c.id === t.clientId)) throw new HttpError(404, 'Ticket introuvable');
+    return { org, t };
+  }
+  r.get('/compte/tickets/:id', async (req, res) => {
+    const { t } = await ticketDuClient(req, String(req.params.id));
+    const messages = await db.select().from(ticketMessages).where(and(eq(ticketMessages.ticketId, t.id), eq(ticketMessages.interne, false))).orderBy(ticketMessages.createdAt);
+    res.json({ ...t, messages: messages.map((m) => ({ id: m.id, deIbtech: m.deIbtech, auteur: m.auteur, texte: m.texte, createdAt: m.createdAt })) });
+  });
+  r.post('/compte/tickets/:id/messages', async (req, res) => {
+    const { org, t } = await ticketDuClient(req, String(req.params.id));
+    if (t.statut === 'FERME') throw new HttpError(409, 'Ticket fermé : ouvrez-en un nouveau');
+    const { texte } = z.object({ texte: z.string().trim().min(1).max(8000) }).parse(req.body);
+    await db.insert(ticketMessages).values({ organisationId: org.id, ticketId: t.id, deIbtech: false, auteur: req.user!.name || req.user!.email || 'Client', texte });
+    await db.update(tTicket).set({ aRepondre: true, dernierMessage: new Date().toISOString(), statut: t.statut === 'OUVERT' ? 'OUVERT' : 'EN_COURS' }).where(eq(tTicket.id, t.id));
+    res.status(201).json({ ok: true });
   });
 
   return r;

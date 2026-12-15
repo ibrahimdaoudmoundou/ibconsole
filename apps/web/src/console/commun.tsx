@@ -1,5 +1,6 @@
 /** Outils partagés de la console : montants, dates, statuts, en-têtes de page, appels d'action. */
 import type { ReactNode } from 'react';
+import { useSearchParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../lib/api';
 
@@ -42,7 +43,7 @@ export function Montant({ v, negatif = false, className = '' }: { v: number | nu
 
 export function Entete({ surtitre, titre, actions, children }: { surtitre?: string; titre: string; actions?: ReactNode; children?: ReactNode }) {
   return (
-    <header className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b-2 border-navy-950 pb-4">
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b-2 border-[var(--section,var(--color-navy-950))] pb-4">
       <div className="min-w-0">
         {surtitre && <p className="colonne">{surtitre}</p>}
         <h1 className="mt-1 font-display text-3xl text-navy-950 md:text-4xl">{titre}</h1>
@@ -76,4 +77,35 @@ export function useAction<T = unknown>(cles: unknown[][], fn: (corps?: unknown) 
     mutationFn: async (corps?: unknown) => { const [chemin, b] = fn(corps); return api<T>(chemin, { method: 'POST', body: JSON.stringify(b ?? {}) }); },
     onSuccess: () => { for (const k of cles) qc.invalidateQueries({ queryKey: k }); },
   });
+}
+
+export interface Onglet { cle: string; label: string; compte?: number; alerte?: boolean }
+/** Onglet courant, gardé dans l'adresse (?onglet=…) : le lien d'un onglet se partage et le retour arrière le respecte. */
+export function useOnglet(defaut: string) {
+  const [sp, setSp] = useSearchParams();
+  const courant = sp.get('onglet') ?? defaut;
+  const choisir = (cle: string) => setSp((p) => { const n = new URLSearchParams(p); if (cle === defaut) n.delete('onglet'); else n.set('onglet', cle); return n; }, { replace: true });
+  return [courant, choisir] as const;
+}
+/** Barre d'onglets aux couleurs de la section ; flèches gauche/droite entre onglets. */
+export function Onglets({ onglets, courant, choisir }: { onglets: Onglet[]; courant: string; choisir: (cle: string) => void }) {
+  return (
+    <div role="tablist" aria-orientation="horizontal" className="-mx-1 mb-6 flex gap-1 overflow-x-auto border-b border-line px-1"
+      onKeyDown={(e) => {
+        const i = onglets.findIndex((o) => o.cle === courant);
+        const j = e.key === 'ArrowRight' ? (i + 1) % onglets.length : e.key === 'ArrowLeft' ? (i - 1 + onglets.length) % onglets.length : -1;
+        if (j >= 0) { e.preventDefault(); choisir(onglets[j]!.cle); (e.currentTarget.children[j] as HTMLElement | undefined)?.focus(); }
+      }}>
+      {onglets.map((o) => {
+        const actif = o.cle === courant;
+        return (
+          <button key={o.cle} type="button" role="tab" aria-selected={actif} tabIndex={actif ? 0 : -1} onClick={() => choisir(o.cle)}
+            className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm whitespace-nowrap ${actif ? 'border-[var(--section,var(--color-teal))] font-semibold text-navy-950' : 'border-transparent text-ink-soft hover:border-line hover:text-ink'}`}>
+            {o.label}
+            {o.compte !== undefined && <span className={`rounded-full px-1.5 text-[11px] font-bold leading-5 ${o.alerte ? 'bg-danger text-white' : actif ? 'bg-[var(--section-50,var(--color-pale))] text-[var(--section,var(--color-ink))]' : 'bg-pale text-ink-soft'}`}>{o.compte}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
 }

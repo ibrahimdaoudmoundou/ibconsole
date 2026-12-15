@@ -32,6 +32,7 @@ import { assurerCatalogue, confirmerPaiement, contexteAbonnement, facturerRenouv
 import { facturePdf } from '../console/facture-pdf.js';
 import { exigerIbkeys } from '../console/identites.js';
 import { identitesRouter } from '../console/identites-routes.js';
+import { equipeRouter } from '../console/assistance.js';
 
 const exiger = (req: Request, roles: string[]) => { if (!canWrite(req.org!.role, roles)) throw new HttpError(403, 'Action non autorisée pour votre rôle'); };
 const VENTES = ['DIRECTION', 'COMMERCIAL'];
@@ -41,6 +42,7 @@ const uuid = (v: unknown) => z.uuid().parse(v);
 export function customRouter(db: Db) {
   const r = Router();
   r.use('/cs/identites', identitesRouter(db));
+  r.use(equipeRouter(db));
 
   r.get('/cs/tableau', async (req, res) => {
     const orgId = req.org!.id;

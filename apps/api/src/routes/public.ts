@@ -2,6 +2,7 @@
  * IBTech Console — routes publiques (sans connexion), montées sous /api/public :
  *   GET  /catalogue · GET /catalogue/:code   produits, formules et licences (vitrines des produits, page d'accueil)
  *   POST /demandes                           démo, achat de licence, sur-mesure, contact (depuis les vitrines)
+ *   /assistance/…                            tickets des structures, envoyés par leur application (clé du produit)
  *   POST /paiements/notchpay                 notifications NotchPay (signature vérifiée, statut relu chez l'opérateur)
  * Les vitrines sont sur d'autres sous-domaines de ibtech.click : CORS ouvert à *.ibtech.click pour ces routes.
  */
@@ -18,11 +19,14 @@ import { fournisseurPaiement } from '../payments/index.js';
 import { assurerCatalogue, cataloguePublic, orgIbtech } from '../console/service.js';
 import { paiementDepuisNotification, verifierPaiement } from '../console/paiements.js';
 import { HttpError } from '../lib/http.js';
+import { produitsRouter } from '../console/assistance.js';
 
 const ORIGINES = /^https:\/\/([a-z0-9-]+\.)*ibtech\.click$|^http:\/\/localhost(:\d+)?$/;
 
 export function publicRouter(db: Db) {
   const r = Router();
+  // Tickets d'assistance envoyés par les applications (serveur à serveur, clé du produit)
+  r.use('/assistance', produitsRouter(db));
   r.use(['/catalogue', '/demandes'], cors({ origin: (o, cb) => cb(null, !o || ORIGINES.test(o)), methods: ['GET', 'POST'], maxAge: 86400 }));
 
   r.get('/catalogue', async (_req, res) => {

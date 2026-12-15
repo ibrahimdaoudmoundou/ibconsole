@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { api } from '../lib/api';
-import { Bloc, date, ecart, Entete, erreur, Montant, Tampon, useAction, Vide } from './commun';
+import { Bloc, date, ecart, Entete, erreur, Montant, Onglets, Tampon, useAction, useOnglet, Vide } from './commun';
 
 interface Tableau {
   jour: string; mrr: number; arr: number; encaisseMois: number; impaye: number; clients: number; ticketsOuverts: number;
@@ -19,8 +19,9 @@ export function Pilotage() {
   const t = useQuery({ queryKey: ['cs-tableau'], queryFn: () => api<Tableau>('/cs/tableau') });
   const echeances = useAction([['cs-tableau']], () => ['/cs/echeances']);
   const d = t.data;
+  const [onglet, choisir] = useOnglet('apercu');
   return (
-    <div className="space-y-10">
+    <div>
       <Entete surtitre={d ? `Situation au ${date(d.jour, true)}` : 'Pilotage'} titre="Grand livre IBTech"
         actions={<button className="btn-ghost" disabled={echeances.isPending} onClick={() => echeances.mutate(undefined)}><RefreshCw className={`size-4 ${echeances.isPending ? 'animate-spin' : ''}`} />Passer les échéances</button>}>
         {echeances.data ? <p className="mt-2 text-sm text-ink-soft" role="status">{(echeances.data as { changes: number; rappels: number }).changes} statut(s) mis à jour, {(echeances.data as { rappels: number }).rappels} rappel(s) envoyé(s).</p> : null}
@@ -28,6 +29,14 @@ export function Pilotage() {
       </Entete>
 
       {d && (
+        <Onglets courant={onglet} choisir={choisir} onglets={[
+          { cle: 'apercu', label: 'Vue d’ensemble' },
+          { cle: 'echeances', label: 'Échéances', compte: d.echeances.length, alerte: d.echeances.some((e) => ecart(d.jour, e.fin) < 0) },
+          { cle: 'demandes', label: 'Nouvelles demandes', compte: d.demandes.length },
+          { cle: 'synchro', label: 'Synchronisation', compte: d.synchro.length, alerte: d.synchro.length > 0 },
+        ]} />
+      )}
+      {d && onglet === 'apercu' && (
         <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]">
           <Bloc titre="Revenus récurrents par produit">
             <table className="w-full text-sm">
@@ -50,13 +59,15 @@ export function Pilotage() {
               <div className="flex justify-between py-2.5"><dt>Encaissé depuis le 1er</dt><dd><Montant v={d.encaisseMois} className="font-bold" /></dd></div>
               <div className="flex justify-between py-2.5"><dt>Factures en attente de paiement</dt><dd><Montant v={d.impaye} negatif={d.impaye > 0} className="font-bold" /></dd></div>
               <div className="flex justify-between py-2.5"><dt>Clients</dt><dd><Montant v={d.clients} /></dd></div>
-              <div className="flex justify-between py-2.5"><dt>Tickets d'assistance ouverts</dt><dd><Link to="/e/Ticket" className="underline"><Montant v={d.ticketsOuverts} /></Link></dd></div>
+              <div className="flex justify-between py-2.5"><dt>Tickets d'assistance ouverts</dt><dd><Link to="/assistance" className="underline"><Montant v={d.ticketsOuverts} /></Link></dd></div>
             </dl>
             <div className="flex flex-wrap gap-2 pt-2">
               {Object.entries(d.parStatut).map(([s, n]) => <Link key={s} to={`/e/Abonnement?f.statut=${s}`} className="flex items-center gap-2 border border-line bg-white px-2.5 py-1.5 text-sm hover:border-navy-950"><Tampon s={s} /><Montant v={n} /></Link>)}
             </div>
           </Bloc>
-
+        </div>
+      )}
+      {d && onglet === 'echeances' && (
           <Bloc titre="Échéances des 14 prochains jours">
             {d.echeances.length ? (
               <ul className="divide-y divide-regle text-sm">
@@ -72,7 +83,8 @@ export function Pilotage() {
               </ul>
             ) : <Vide>Aucune échéance dans les 14 jours.</Vide>}
           </Bloc>
-
+      )}
+      {d && onglet === 'demandes' && (
           <Bloc titre="Nouvelles demandes" actions={<Link to="/e/Demande?f.statut=NOUVELLE" className="text-sm underline">Toutes</Link>}>
             {d.demandes.length ? (
               <ul className="divide-y divide-regle text-sm">
@@ -85,13 +97,11 @@ export function Pilotage() {
               </ul>
             ) : <Vide>Pas de demande en attente.</Vide>}
           </Bloc>
-
-          {d.synchro.length > 0 && (
-            <Bloc titre="Synchronisation avec les produits à reprendre">
-              <ul className="space-y-2 text-sm">{d.synchro.map((s) => <li key={s.id} className="border-2 border-danger bg-surface px-3 py-2"><Link to={`/e/Abonnement/${s.id}`} className="font-medium underline">{s.numero} · {s.etablissement}</Link><span className="block text-ink-soft">{s.erreur}</span></li>)}</ul>
-            </Bloc>
-          )}
-        </div>
+      )}
+      {d && onglet === 'synchro' && (
+        <Bloc titre="Synchronisation avec les produits à reprendre">
+          {d.synchro.length ? <ul className="space-y-2 text-sm">{d.synchro.map((s) => <li key={s.id} className="border-2 border-danger bg-surface px-3 py-2"><Link to={`/e/Abonnement/${s.id}`} className="font-medium underline">{s.numero} · {s.etablissement}</Link><span className="block text-ink-soft">{s.erreur}</span></li>)}</ul> : <Vide>Toutes les applications sont à jour.</Vide>}
+        </Bloc>
       )}
       {t.error ? <p role="alert" className="text-danger">{erreur(t.error)}</p> : null}
       {!d && !t.error && <p className="text-ink-soft">Ouverture du grand livre…</p>}

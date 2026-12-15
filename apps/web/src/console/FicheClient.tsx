@@ -7,7 +7,8 @@ import { Link, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ExternalLink, FileText, Users } from 'lucide-react';
 import { api, ouvrirPdf, type Page, type Row } from '../lib/api';
-import { Bloc, date, dateHeure, Entete, erreur, Montant, Tampon, useAction, Vide } from './commun';
+import { Bloc, date, dateHeure, Entete, erreur, Montant, Onglets, Tampon, useAction, useOnglet, Vide } from './commun';
+import { ListeTickets, type TicketLigne } from './Assistance';
 
 interface Abonnement { id: string; numero: string; etablissement: string; slug: string; statut: string; cycle: string; debut: string; fin: string; produit: string; produitCode: string; produitId: string; formuleId: string; adresse: string | null; formule: string; synchroErreur: string | null; synchroLe: string | null }
 interface Facture { id: string; numero: string; objet: string; montant: number; statut: string; echeance: string | null; payeeLe: string | null; createdAt: string }
@@ -19,30 +20,38 @@ export function FicheClient() {
   const f = useQuery({ queryKey: ['cs-client', id], queryFn: () => api<Fiche>(`/cs/clients/${id}`) });
   const [email, setEmail] = useState('');
   const titulaire = useAction([['cs-client', id]], () => [`/cs/clients/${id}/titulaire`, { email }]);
+  const [onglet, choisir] = useOnglet('applications');
+  const tickets = useQuery({ queryKey: ['cs-tickets', 'client', id], queryFn: () => api<{ tickets: TicketLigne[] }>(`/cs/tickets?statut=TOUS&client=${id}`) });
   if (f.error) return <p role="alert" className="text-danger">{erreur(f.error)}</p>;
   if (!f.data) return <p className="text-ink-soft">Ouverture de la fiche…</p>;
   const { client: c, abonnements, factures, communications } = f.data;
   const du = factures.filter((x) => x.statut === 'EMISE').reduce((s, x) => s + x.montant, 0);
   return (
-    <div className="space-y-10">
+    <div>
       <Entete surtitre={`Client · ${c.type?.toLowerCase() ?? 'type non précisé'}`} titre={c.nom} actions={<Link to={`/e/Client/${c.id}`} className="btn-ghost">Modifier la fiche</Link>}>
         <p className="mt-2 text-sm text-ink-soft">{[c.contact, c.telephone, c.email, c.ville, c.niu && `NIU ${c.niu}`].filter(Boolean).join(' · ')}</p>
       </Entete>
+      <Onglets courant={onglet} choisir={choisir} onglets={[
+        { cle: 'applications', label: 'Applications', compte: abonnements.length },
+        { cle: 'factures', label: 'Factures', compte: factures.filter((x) => x.statut === 'EMISE').length, alerte: du > 0 },
+        { cle: 'communications', label: 'Communications', compte: communications.length },
+        { cle: 'assistance', label: 'Assistance', compte: tickets.data?.tickets.filter((t) => t.aRepondre).length },
+        { cle: 'espace', label: 'Espace client' },
+      ]} />
 
-      <Bloc titre={`Applications (${abonnements.length})`} actions={<Link to={`/abonnements/nouveau?client=${c.id}`} className="btn-ghost px-3 py-1.5 text-sm">Nouvel abonnement</Link>}>
+      {onglet === 'applications' && <Bloc titre={`Applications (${abonnements.length})`} actions={<Link to={`/abonnements/nouveau?client=${c.id}`} className="btn-ghost px-3 py-1.5 text-sm">Nouvel abonnement</Link>}>
         {abonnements.length ? <div className="space-y-4">{abonnements.map((a) => <LigneAbonnement key={a.id} a={a} clientId={c.id} />)}</div> : <Vide>Aucune application pour ce client.</Vide>}
-      </Bloc>
+      </Bloc>}
 
-      <div className="grid gap-10 lg:grid-cols-2">
-        <Bloc titre="Factures" actions={du ? <span className="text-sm">Reste dû <Montant v={du} negatif className="font-bold" /> FCFA</span> : undefined}>
+      {onglet === 'factures' && <Bloc titre="Factures" actions={du ? <span className="text-sm">Reste dû <Montant v={du} negatif className="font-bold" /> FCFA</span> : undefined}>
           {factures.length ? (
             <table className="w-full text-sm">
               <thead><tr className="border-b border-navy-950"><th className="colonne py-2 text-left">N°</th><th className="colonne py-2 text-left">Objet</th><th className="colonne py-2 text-right">FCFA</th><th className="colonne py-2" /></tr></thead>
               <tbody>{factures.map((x) => <LigneFacture key={x.id} f={x} clientId={c.id} />)}</tbody>
             </table>
           ) : <Vide>Aucune facture.</Vide>}
-        </Bloc>
-        <Bloc titre="Communications" actions={<Link to={`/e/Communication/nouveau`} className="text-sm underline">Écrire</Link>}>
+        </Bloc>}
+        {onglet === 'communications' && <Bloc titre="Communications" actions={<Link to={`/e/Communication/nouveau`} className="text-sm underline">Écrire</Link>}>
           {communications.length ? (
             <ul className="divide-y divide-regle text-sm">
               {communications.map((m) => (
@@ -53,10 +62,13 @@ export function FicheClient() {
               ))}
             </ul>
           ) : <Vide>Aucun échange.</Vide>}
-        </Bloc>
-      </div>
+        </Bloc>}
 
-      <Bloc titre="Accès à l'espace client IBTech">
+      {onglet === 'assistance' && <Bloc titre="Tickets d'assistance">
+        {tickets.data?.tickets.length ? <ListeTickets tickets={tickets.data.tickets} /> : <Vide>Aucun ticket de ce client.</Vide>}
+      </Bloc>}
+
+      {onglet === 'espace' && <Bloc titre="Accès à l'espace client IBTech">
         {c.proprietaireId ? <p className="text-sm">Un compte IBKeys est rattaché : le client voit ses abonnements, ses factures et paie en ligne sur console.ibtech.click/compte.</p> : (
           <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); titulaire.mutate(undefined); }}>
             <label className="min-w-64 flex-1 text-sm"><span className="label">E-mail du compte IBKeys du client</span><input type="email" required className="input" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
@@ -64,7 +76,7 @@ export function FicheClient() {
             {titulaire.error ? <p role="alert" className="w-full text-sm text-danger">{erreur(titulaire.error)}</p> : null}
           </form>
         )}
-      </Bloc>
+      </Bloc>}
     </div>
   );
 }

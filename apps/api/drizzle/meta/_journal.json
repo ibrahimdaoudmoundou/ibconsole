@@ -15,6 +15,13 @@
       "when": 1797253421455,
       "tag": "0001_profil_structure",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797333110801,
+      "tag": "0002_tickets_assistance",
+      "breakpoints": true
     }
   ]
 }

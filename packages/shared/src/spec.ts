@@ -944,21 +944,41 @@ export const spec: ProductSpec = {
           "auto": "TIC"
         },
         {
-          "name": "clientId",
+          "name": "produitId",
           "type": "ref",
-          "label": "Client",
-          "labelEn": "Customer",
-          "ref": "Client",
-          "required": true,
+          "label": "Application",
+          "labelEn": "Application",
+          "ref": "Produit",
           "list": true
         },
         {
-          "name": "produitId",
+          "name": "etablissement",
+          "type": "string",
+          "label": "Établissement (locataire)",
+          "labelEn": "Organisation (tenant)",
+          "list": true,
+          "search": true
+        },
+        {
+          "name": "etablissementSlug",
+          "type": "string",
+          "label": "Identifiant de l’établissement",
+          "labelEn": "Organisation id"
+        },
+        {
+          "name": "clientId",
           "type": "ref",
-          "label": "Produit",
-          "labelEn": "Product",
-          "ref": "Produit",
+          "label": "Entreprise cliente",
+          "labelEn": "Customer",
+          "ref": "Client",
           "list": true
+        },
+        {
+          "name": "abonnementId",
+          "type": "ref",
+          "label": "Abonnement",
+          "labelEn": "Subscription",
+          "ref": "Abonnement"
         },
         {
           "name": "objet",
@@ -997,6 +1017,7 @@ export const spec: ProductSpec = {
           "values": [
             "OUVERT",
             "EN_COURS",
+            "ATTENTE_CLIENT",
             "RESOLU",
             "FERME"
           ],
@@ -1004,10 +1025,43 @@ export const spec: ProductSpec = {
           "list": true
         },
         {
+          "name": "origine",
+          "type": "enum",
+          "label": "Origine",
+          "labelEn": "Source",
+          "values": [
+            "APPLICATION",
+            "ESPACE_CLIENT",
+            "CONSOLE"
+          ],
+          "list": true
+        },
+        {
           "name": "auteur",
           "type": "string",
           "label": "Signalé par",
           "labelEn": "Reported by",
+          "list": true,
+          "search": true
+        },
+        {
+          "name": "auteurEmail",
+          "type": "string",
+          "label": "E-mail de l’auteur",
+          "labelEn": "Author e-mail"
+        },
+        {
+          "name": "aRepondre",
+          "type": "bool",
+          "label": "À répondre",
+          "labelEn": "Awaiting reply",
+          "list": true
+        },
+        {
+          "name": "dernierMessage",
+          "type": "datetime",
+          "label": "Dernier message",
+          "labelEn": "Last message",
           "list": true
         },
         {

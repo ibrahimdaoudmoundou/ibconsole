@@ -28,8 +28,9 @@ erDiagram
   Produit ||--o{ Licence : "produitId"
   Produit ||--o{ Demande : "produitId"
   Client ||--o{ Demande : "clientId"
-  Client ||--o{ Ticket : "clientId"
   Produit ||--o{ Ticket : "produitId"
+  Client ||--o{ Ticket : "clientId"
+  Abonnement ||--o{ Ticket : "abonnementId"
   Client ||--o{ Communication : "clientId"
   Produit ||--o{ Communication : "produitId"
 ```
@@ -183,13 +184,20 @@ Lecture : tous les membres · écriture : tous les rôles · suppression : `DIRE
 | Champ | Type | Obligatoire | Libellé |
 |---|---|---|---|
 | `numero` | string · auto `TIC-AAAA-00001` |  | N° de ticket / Ticket no. |
-| `clientId` | → Client | oui | Client / Customer |
-| `produitId` | → Produit |  | Produit / Product |
+| `produitId` | → Produit |  | Application / Application |
+| `etablissement` | string |  | Établissement (locataire) / Organisation (tenant) |
+| `etablissementSlug` | string |  | Identifiant de l’établissement / Organisation id |
+| `clientId` | → Client |  | Entreprise cliente / Customer |
+| `abonnementId` | → Abonnement |  | Abonnement / Subscription |
 | `objet` | string | oui | Objet / Subject |
 | `description` | text | oui | Description / Description |
 | `priorite` | enum (NORMALE, HAUTE, BLOQUANTE) | oui | Priorité / Priority |
-| `statut` | enum (OUVERT, EN_COURS, RESOLU, FERME) | oui | Statut / Status |
+| `statut` | enum (OUVERT, EN_COURS, ATTENTE_CLIENT, RESOLU, FERME) | oui | Statut / Status |
+| `origine` | enum (APPLICATION, ESPACE_CLIENT, CONSOLE) |  | Origine / Source |
 | `auteur` | string |  | Signalé par / Reported by |
+| `auteurEmail` | string |  | E-mail de l’auteur / Author e-mail |
+| `aRepondre` | bool |  | À répondre / Awaiting reply |
+| `dernierMessage` | datetime |  | Dernier message / Last message |
 | `reponse` | text |  | Réponse / Answer |
 
 Lecture : tous les membres · écriture : tous les rôles · suppression : `DIRECTION`.

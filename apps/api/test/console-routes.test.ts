@@ -199,6 +199,38 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
     expect((await request(app).get(`/api/cs/clients/${ids.client}`).set(h('ibrahim', true))).body.abonnements[0].etablissement).toBe('Collège Les Palmiers');
   });
 
+  it('reçoit les tickets des applications et y répond depuis la console', async () => {
+    const { createHmac } = await import('node:crypto');
+    const cle = createHmac('sha256', process.env.CONSOLE_SECRET_MAITRE!).update('ibtech-plateforme:ibschool').digest('hex');
+    const p = { Authorization: `Bearer ${cle}`, 'X-Produit': 'ibschool' };
+    const corps = { structure: { slug: 'college-bonamoussadi', nom: 'Collège Bonamoussadi' }, auteur: { nom: 'Paul Ndi', email: users.paul!.email }, objet: 'Bulletin du 1er trimestre', description: 'Les moyennes de 6e A ne s’affichent pas', priorite: 'HAUTE' };
+    expect((await request(app).post('/api/public/assistance/tickets').set({ ...p, Authorization: 'Bearer faux' }).send(corps)).status).toBe(401);
+    expect((await request(app).post('/api/public/assistance/tickets').set({ ...p, 'X-Produit': 'ibhotel' }).send(corps)).status).toBe(401);
+    const t = await request(app).post('/api/public/assistance/tickets').set(p).send(corps);
+    expect(t.status, JSON.stringify(t.body)).toBe(201);
+    // Rattaché à l'entreprise et à l'abonnement grâce à l'identifiant de l'établissement
+    const liste = await request(app).get('/api/cs/tickets').set(h('ibrahim', true));
+    const vu = liste.body.tickets.find((x: { id: string }) => x.id === t.body.id);
+    expect(vu).toMatchObject({ produit: 'IBSchool', produitCode: 'ibschool', etablissement: 'Collège Bonamoussadi', clientId: ids.client, abonnementId: ids.ab, origine: 'APPLICATION', aRepondre: true });
+    expect((await request(app).get('/api/cs/notifications').set(h('ibrahim', true))).body.items.some((i: { type: string; id: string }) => i.type === 'ticket' && i.id === t.body.id)).toBe(true);
+    // Une autre structure du même produit ne voit pas ce ticket
+    expect((await request(app).get(`/api/public/assistance/tickets/${t.body.id}?structure=autre-ecole`).set(p)).status).toBe(404);
+    // Réponse + note interne : seule la réponse est visible du client
+    expect((await request(app).post(`/api/cs/tickets/${t.body.id}/messages`).set(h('carla', true)).send({ texte: 'x' })).status).toBe(403);
+    await request(app).post(`/api/cs/tickets/${t.body.id}/messages`).set(h('ibrahim', true)).send({ texte: 'Vérifier les coefficients', interne: true }).expect(201);
+    const rep = await request(app).post(`/api/cs/tickets/${t.body.id}/messages`).set(h('ibrahim', true)).send({ texte: 'Les coefficients de 6e A étaient à zéro : corrigé.' });
+    expect(rep.body.statut).toBe('ATTENTE_CLIENT');
+    const fil = await request(app).get(`/api/public/assistance/tickets/${t.body.id}?structure=college-bonamoussadi`).set(p);
+    expect(fil.body.messages.map((m: { texte: string }) => m.texte)).toEqual(['Les moyennes de 6e A ne s’affichent pas', 'Les coefficients de 6e A étaient à zéro : corrigé.']);
+    expect(fil.body).toMatchObject({ statut: 'ATTENTE_CLIENT', enAttenteDeVous: true });
+    expect((await request(app).get(`/api/cs/tickets/${t.body.id}`).set(h('ibrahim', true))).body.messages).toHaveLength(3);
+    // Le client relance depuis son application, puis la console clôt
+    await request(app).post(`/api/public/assistance/tickets/${t.body.id}/messages`).set(p).send({ structure: { slug: 'college-bonamoussadi' }, auteur: { nom: 'Paul Ndi' }, texte: 'Merci, c’est bon.' }).expect(201);
+    expect((await request(app).get(`/api/cs/tickets/${t.body.id}`).set(h('ibrahim', true))).body).toMatchObject({ statut: 'EN_COURS', aRepondre: true });
+    expect((await request(app).patch(`/api/cs/tickets/${t.body.id}`).set(h('ibrahim', true)).send({ statut: 'FERME' })).body).toMatchObject({ statut: 'FERME', aRepondre: false });
+    expect((await request(app).post(`/api/public/assistance/tickets/${t.body.id}/messages`).set(p).send({ structure: { slug: 'college-bonamoussadi' }, auteur: {}, texte: 'encore' })).status).toBe(409);
+  });
+
   it('passe les échéances : rappel, grâce, puis lecture seule', async () => {
     await pg2.query('update abonnement set fin = $1 where id = $2', [jour(7), ids.ab]);
     let b = (await request(app).post('/api/cs/echeances').set(h('ibrahim', true))).body;
