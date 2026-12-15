@@ -1,7 +1,7 @@
 /**
  * Profil (identité) d'une structure : nom, sigle, coordonnées, logo, couleur.
  * Réglé par IBTech Console à la création du locataire, puis modifiable par la direction de la structure.
- * Le logo est une image PNG, JPEG ou WebP en data URL (≤ 150 Ko) : pas de SVG, qui peut porter du script.
+ * Le logo est une image PNG ou JPEG en data URL (lisible aussi dans les PDF) (≤ 150 Ko) : pas de SVG, qui peut porter du script.
  */
 import { z } from 'zod';
 
@@ -18,7 +18,7 @@ export const profilSchema = z.object({
   email: z.preprocess(vide, z.email().max(160).nullish()),
   siteWeb: z.preprocess(vide, z.url().max(200).refine((u) => /^https?:\/\//.test(u), 'Adresse web en http(s)').nullish()),
   niu: texte(40),
-  logo: z.preprocess(vide, z.string().max(LOGO_MAX, 'Logo trop lourd : 150 Ko au plus').regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/, 'Logo : image PNG, JPEG ou WebP').nullish()),
+  logo: z.preprocess(vide, z.string().max(LOGO_MAX, 'Logo trop lourd : 150 Ko au plus').regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/, 'Logo : image PNG ou JPEG').nullish()),
   couleur: z.preprocess(vide, z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Couleur au format #RRGGBB').nullish()),
   langue: z.enum(['fr', 'en']).optional(),
 });

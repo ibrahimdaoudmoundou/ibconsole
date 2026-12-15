@@ -32,7 +32,11 @@ export async function reduireLogo(f: File): Promise<string> {
     c.width = Math.max(1, Math.round(img.width * r)); c.height = Math.max(1, Math.round(img.height * r));
     c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
     const png = c.toDataURL('image/png');
-    return png.length <= 150_000 ? png : c.toDataURL('image/webp', 0.85);
+    if (png.length <= 150_000) return png;
+    // Trop lourd : JPEG (lisible dans les PDF, contrairement au WebP), sur fond blanc
+    const g = c.getContext('2d')!;
+    g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.88);
   } finally { URL.revokeObjectURL(url); }
 }
 
