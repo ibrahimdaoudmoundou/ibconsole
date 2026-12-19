@@ -15,6 +15,7 @@ erDiagram
   Organisation ||--o{ Licence : ""
   Organisation ||--o{ Demande : ""
   Organisation ||--o{ Ticket : ""
+  Organisation ||--o{ Article : ""
   Organisation ||--o{ Communication : ""
   Produit ||--o{ Formule : "produitId"
   Client ||--o{ Abonnement : "clientId"
@@ -31,6 +32,7 @@ erDiagram
   Produit ||--o{ Ticket : "produitId"
   Client ||--o{ Ticket : "clientId"
   Abonnement ||--o{ Ticket : "abonnementId"
+  Produit ||--o{ Article : "produitId"
   Client ||--o{ Communication : "clientId"
   Produit ||--o{ Communication : "produitId"
 ```
@@ -201,6 +203,21 @@ Lecture : tous les membres · écriture : tous les rôles · suppression : `DIRE
 | `reponse` | text |  | Réponse / Answer |
 
 Lecture : tous les membres · écriture : tous les rôles · suppression : `DIRECTION`.
+
+### Article d’aide (`Article`, table `article`)
+
+| Champ | Type | Obligatoire | Libellé |
+|---|---|---|---|
+| `titre` | string | oui | Titre / Title |
+| `produitId` | → Produit |  | Application (vide = toutes) / Application (empty = all) |
+| `categorie` | enum (DEMARRAGE, COMPTE, UTILISATION, FACTURATION, DEPANNAGE) | oui | Catégorie / Category |
+| `resume` | string |  | Résumé (une phrase) / Summary (one sentence) |
+| `contenu` | text | oui | Contenu / Content |
+| `motsCles` | string |  | Mots-clés (séparés par des virgules) / Keywords (comma separated) |
+| `publie` | bool |  | Publié / Published |
+| `ordre` | int |  | Ordre d’affichage / Display order |
+
+Lecture : tous les membres · écriture : `DIRECTION`, `SUPPORT` · suppression : `DIRECTION`, `SUPPORT`.
 
 ### Communication (`Communication`, table `communication`)
 

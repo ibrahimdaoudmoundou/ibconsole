@@ -190,6 +190,23 @@ export const tTicket = pgTable(
   (t) => [index().on(t.organisationId, t.createdAt), index().on(t.produitId), index().on(t.clientId), index().on(t.abonnementId), uniqueIndex().on(t.organisationId, t.numero)],
 );
 
+/** Article d’aide */
+export const tArticle = pgTable(
+  'article',
+  {
+  ...baseColumns(),
+    titre: varchar({ length: 255 }).notNull(),
+    produitId: uuid().references((): AnyPgColumn => tProduit.id, { onDelete: 'restrict' }),
+    categorie: varchar({ length: 40 }).notNull(),
+    resume: varchar({ length: 255 }),
+    contenu: text().notNull(),
+    motsCles: varchar({ length: 255 }),
+    publie: boolean().default(false),
+    ordre: integer(),
+  },
+  (t) => [index().on(t.organisationId, t.createdAt), index().on(t.produitId)],
+);
+
 /** Communication */
 export const tCommunication = pgTable(
   'communication',
@@ -221,5 +238,6 @@ export const entityTables = {
   Licence: tLicence,
   Demande: tDemande,
   Ticket: tTicket,
+  Article: tArticle,
   Communication: tCommunication,
 } as const;

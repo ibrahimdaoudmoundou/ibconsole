@@ -33,7 +33,7 @@ pnpm dev                        # web http://localhost:5173 · API http://localh
 - **Catalogue** : Produits, Formules
 - **Communications** : Communications
 - **Identités (IBKeys)** : 
-- **Assistance** : Tickets
+- **Assistance** : Tickets, Articles d’aide
 
 ## Documentation
 

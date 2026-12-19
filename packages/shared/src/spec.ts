@@ -1073,6 +1073,87 @@ export const spec: ProductSpec = {
       ]
     },
     {
+      "name": "Article",
+      "label": "Article d’aide",
+      "labelEn": "Help article",
+      "plural": "Articles d’aide",
+      "pluralEn": "Help articles",
+      "module": "support",
+      "display": "titre",
+      "write": [
+        "DIRECTION",
+        "SUPPORT"
+      ],
+      "fields": [
+        {
+          "name": "titre",
+          "type": "string",
+          "label": "Titre",
+          "labelEn": "Title",
+          "required": true,
+          "list": true,
+          "search": true
+        },
+        {
+          "name": "produitId",
+          "type": "ref",
+          "label": "Application (vide = toutes)",
+          "labelEn": "Application (empty = all)",
+          "ref": "Produit",
+          "list": true
+        },
+        {
+          "name": "categorie",
+          "type": "enum",
+          "label": "Catégorie",
+          "labelEn": "Category",
+          "values": [
+            "DEMARRAGE",
+            "COMPTE",
+            "UTILISATION",
+            "FACTURATION",
+            "DEPANNAGE"
+          ],
+          "required": true,
+          "list": true
+        },
+        {
+          "name": "resume",
+          "type": "string",
+          "label": "Résumé (une phrase)",
+          "labelEn": "Summary (one sentence)",
+          "search": true
+        },
+        {
+          "name": "contenu",
+          "type": "text",
+          "label": "Contenu",
+          "labelEn": "Content",
+          "required": true
+        },
+        {
+          "name": "motsCles",
+          "type": "string",
+          "label": "Mots-clés (séparés par des virgules)",
+          "labelEn": "Keywords (comma separated)",
+          "search": true
+        },
+        {
+          "name": "publie",
+          "type": "bool",
+          "label": "Publié",
+          "labelEn": "Published",
+          "list": true
+        },
+        {
+          "name": "ordre",
+          "type": "int",
+          "label": "Ordre d’affichage",
+          "labelEn": "Display order"
+        }
+      ]
+    },
+    {
       "name": "Communication",
       "label": "Communication",
       "labelEn": "Message",

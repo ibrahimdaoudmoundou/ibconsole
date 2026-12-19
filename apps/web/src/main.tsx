@@ -13,7 +13,7 @@ import { EntityList } from './pages/EntityList';
 import { EntityForm } from './pages/EntityForm';
 import { Team } from './pages/Team';
 import { Structure } from './pages/Structure';
-import { Assistance } from './pages/Assistance';
+import { ArticleAide, Assistance } from './pages/Assistance';
 import { NotFound } from './pages/NotFound';
 import { customRoutes } from './custom';
 import { portailRoutes } from './custom/portail';
@@ -38,6 +38,7 @@ const routeurPersonnel = () => createBrowserRouter([
       { path: 'structure', element: <Structure /> },
       { path: 'assistance', element: <Assistance /> },
       { path: 'assistance/:id', element: <Assistance /> },
+      { path: 'assistance/aide/:article', element: <ArticleAide /> },
       { path: 'e/:entity', element: <EntityList /> },
       { path: 'e/:entity/nouveau', element: <EntityForm /> },
       { path: 'e/:entity/:id', element: <EntityForm /> },

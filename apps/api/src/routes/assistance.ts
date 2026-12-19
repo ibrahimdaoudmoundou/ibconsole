@@ -5,6 +5,8 @@
  *   GET  /api/assistance/:id        un ticket et ses messages
  *   POST /api/assistance            nouveau ticket (objet, description, priorité)
  *   POST /api/assistance/:id/messages  répondre
+ *   GET  /api/assistance/articles?q=   base de connaissances IBTech (articles publiés pour ce produit)
+ *   GET  /api/assistance/articles/:id  un article
  * Monté avant le contrôle d'abonnement : une structure en lecture seule doit pouvoir demander de l'aide.
  * Réservé au personnel (pas aux comptes externes : parents, clients…).
  */
@@ -43,6 +45,11 @@ export function assistanceRouter() {
   const structure = (req: Request) => ({ slug: req.org!.slug, nom: req.org!.nom });
 
   r.get('/', async (req, res) => res.json(await appelConsole(`/tickets?structure=${encodeURIComponent(req.org!.slug)}`)));
+  r.get('/articles', async (req, res) => {
+    const q = z.string().trim().max(120).optional().parse(req.query.q);
+    res.json(await appelConsole(`/articles?structure=${encodeURIComponent(req.org!.slug)}${q ? `&q=${encodeURIComponent(q)}` : ''}`));
+  });
+  r.get('/articles/:id', async (req, res) => res.json(await appelConsole(`/articles/${encodeURIComponent(z.uuid().parse(req.params.id))}?structure=${encodeURIComponent(req.org!.slug)}`)));
   r.get('/:id', async (req, res) => res.json(await appelConsole(`/tickets/${encodeURIComponent(z.uuid().parse(req.params.id))}?structure=${encodeURIComponent(req.org!.slug)}`)));
   r.post('/', async (req, res) => {
     const b = z.object({ objet: z.string().trim().min(3).max(200), description: z.string().trim().min(5).max(8000), priorite: z.enum(['NORMALE', 'HAUTE', 'BLOQUANTE']).default('NORMALE') }).parse(req.body);

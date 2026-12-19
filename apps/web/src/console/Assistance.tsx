@@ -5,7 +5,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Building2, ExternalLink, Lock, Package, Send } from 'lucide-react';
+import { ArrowLeft, Building2, ExternalLink, Lock, MonitorSmartphone, Package, Send, Video } from 'lucide-react';
 import { api } from '../lib/api';
 import { Bloc, dateHeure, Entete, erreur, Onglets, useOnglet, Vide } from './commun';
 
@@ -13,7 +13,7 @@ export interface TicketLigne {
   id: string; numero: string; objet: string; statut: string; priorite: string; origine: string | null; produit: string | null; produitCode: string | null;
   etablissement: string | null; etablissementSlug: string | null; client: string | null; clientId: string | null; auteur: string | null; aRepondre: boolean | null; dernierMessage: string | null; createdAt: string;
 }
-interface Message { id: string; deIbtech: boolean; interne: boolean; auteur: string; texte: string; createdAt: string }
+interface Message { id: string; deIbtech: boolean; interne: boolean; auteur: string; texte: string; genre?: string; lien?: string | null; createdAt: string }
 interface Detail extends TicketLigne { description: string; auteurEmail: string | null; produitAdresse: string | null; abonnement: string | null; abonnementId: string | null; abonnementStatut: string | null; messages: Message[] }
 
 export const STATUTS_TICKET: Record<string, [string, string]> = {
@@ -99,7 +99,9 @@ function Tickets() {
 
 function FilTicket({ id }: { id: string }) {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['cs-ticket', id], queryFn: () => api<Detail>(`/cs/tickets/${id}`) });
+  const q = useQuery({ queryKey: ['cs-ticket', id], queryFn: () => api<Detail>(`/cs/tickets/${id}`), refetchInterval: 30_000 });
+  const outils = useQuery({ queryKey: ['cs-outils'], queryFn: () => api<{ appel: boolean; priseEnMain: boolean }>('/cs/assistance/outils'), staleTime: 300_000 });
+  const [invitation, setInvitation] = useState<string | null>(null);
   const [texte, setTexte] = useState('');
   const [interne, setInterne] = useState(false);
   const [statutApres, setStatutApres] = useState('');
@@ -115,6 +117,14 @@ function FilTicket({ id }: { id: string }) {
       setTexte(''); setStatutApres('');
       await rafraichir();
     } catch (x) { setErr(erreur(x)); } finally { setBusy(false); }
+  }
+  async function inviter(genre: 'appel' | 'prise-en-main') {
+    setErr(null); setInvitation(genre);
+    try {
+      const r = await api<{ lien: string }>(`/cs/tickets/${id}/${genre}`, { method: 'POST' });
+      await rafraichir();
+      if (genre === 'appel') window.open(r.lien, '_blank', 'noopener');
+    } catch (x) { setErr(erreur(x)); } finally { setInvitation(null); }
   }
   async function changer(corps: Record<string, string>) {
     setErr(null);
@@ -140,6 +150,11 @@ function FilTicket({ id }: { id: string }) {
                   <span>{dateHeure(m.createdAt)}</span>
                 </p>
                 <p className="mt-2 text-sm whitespace-pre-wrap">{m.texte}</p>
+                {m.lien && (
+                  <a href={m.lien} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 rounded-[6px] border border-[var(--section)] bg-surface px-3 py-1.5 text-sm font-semibold text-[var(--section)] hover:bg-[var(--section-50)]">
+                    {m.genre === 'APPEL' ? <Video className="size-4" /> : <MonitorSmartphone className="size-4" />}{m.genre === 'APPEL' ? 'Ouvrir l’appel' : 'Lien de l’agent envoyé'}
+                  </a>
+                )}
               </li>
             ))}
           </ol>
@@ -177,6 +192,23 @@ function FilTicket({ id }: { id: string }) {
               {t.abonnementId && <div><dt className="text-xs text-ink-soft">Abonnement</dt><dd><Link to={`/acces/${t.abonnementId}`} className="underline">{t.abonnement}</Link> · {t.abonnementStatut?.toLowerCase()}</dd></div>}
               <div><dt className="text-xs text-ink-soft">Signalé par</dt><dd>{t.auteur}{t.auteurEmail && <a href={`mailto:${t.auteurEmail}`} className="block text-xs underline">{t.auteurEmail}</a>}</dd></div>
             </dl>
+          </Bloc>
+          <Bloc titre="Assister en direct">
+            <div className="space-y-2 text-sm">
+              <button type="button" className="btn-ghost w-full justify-start" disabled={!outils.data?.appel || !!invitation || t.statut === 'FERME'} onClick={() => void inviter('appel')}>
+                <Video className="size-4" />{invitation === 'appel' ? 'Invitation…' : 'Appel et partage d’écran'}
+              </button>
+              <button type="button" className="btn-ghost w-full justify-start" disabled={!outils.data?.priseEnMain || !!invitation || t.statut === 'FERME'} onClick={() => void inviter('prise-en-main')}>
+                <MonitorSmartphone className="size-4" />{invitation === 'prise-en-main' ? 'Invitation…' : 'Prise en main à distance'}
+              </button>
+              {outils.data && (!outils.data.appel || !outils.data.priseEnMain) && (
+                <p className="text-xs text-ink-soft">
+                  {!outils.data.appel && 'Appels : disponibles dès l’installation de Jitsi Meet sur le serveur IBTech. '}
+                  {!outils.data.priseEnMain && 'Prise en main : disponible dès l’installation de MeshCentral.'}
+                </p>
+              )}
+              <p className="text-xs text-ink-soft">Le client reçoit le lien dans le fil et par e-mail ; rien ne se fait sans son accord.</p>
+            </div>
           </Bloc>
           <Bloc titre="Suivi">
             <div className="space-y-3 text-sm">

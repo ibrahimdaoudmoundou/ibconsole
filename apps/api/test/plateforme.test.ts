@@ -129,6 +129,11 @@ describe.skipIf(!base)('API plateforme', () => {
       expect((await request(app).get('/api/assistance').set(h)).status).toBe(200);
       expect(appels[1]!.url).toContain('/tickets?structure=client-essai');
       expect((await request(app).post('/api/assistance').set(h).send({ objet: 'x' })).status).toBe(400);
+      // Base de connaissances : la recherche est relayée, et ne se confond pas avec un ticket
+      expect((await request(app).get('/api/assistance/articles?q=logo').set(h)).status).toBe(200);
+      expect(appels.at(-1)!.url).toContain('/articles?structure=client-essai&q=logo');
+      expect((await request(app).get('/api/assistance/articles/0b6f2b0e-6d1c-4c8e-9f5a-2f8a3c1d9e70').set(h)).status).toBe(200);
+      expect(appels.at(-1)!.url).toContain('/articles/0b6f2b0e-6d1c-4c8e-9f5a-2f8a3c1d9e70?structure=client-essai');
     } finally { vi.unstubAllGlobals(); }
   });
 

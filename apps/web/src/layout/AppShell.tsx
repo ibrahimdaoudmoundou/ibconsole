@@ -12,6 +12,7 @@ import { useSession } from '../lib/session';
 import { Logo } from '../components/ui';
 import { Embleme, NomStructure } from '../components/Structure';
 import { Onboarding } from '../pages/Onboarding';
+import { AlerteAssistance, PastilleAssistance } from '../components/Assistance';
 import * as extensions from '../custom';
 import { customNav } from '../custom';
 
@@ -68,7 +69,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <div className="space-y-0.5 border-t border-white/10 pt-4">
           {isDirection && <NavLink to="/equipe" className={link}><Users className="size-4" />{t('nav.team')}</NavLink>}
           {isDirection && <NavLink to="/structure" className={link}><Building2 className="size-4" />{t('nav.structure')}</NavLink>}
-          <NavLink to="/assistance" className={link}><LifeBuoy className="size-4" />{t('nav.support')}</NavLink>
+          <NavLink to="/assistance" className={link}><LifeBuoy className="size-4" />{t('nav.support')}<PastilleAssistance /></NavLink>
         </div>
       </nav>
 
@@ -129,7 +130,7 @@ function Topbar() {
             ))}
             {isDirection && <NavLink to="/equipe" className={onglet}><Users className="size-4" />{t('nav.team')}</NavLink>}
             {isDirection && <NavLink to="/structure" className={onglet}><Building2 className="size-4" />{t('nav.structure')}</NavLink>}
-            <NavLink to="/assistance" className={onglet}><LifeBuoy className="size-4" />{t('nav.support')}</NavLink>
+            <NavLink to="/assistance" className={onglet}><LifeBuoy className="size-4" />{t('nav.support')}<PastilleAssistance /></NavLink>
           </nav>
           <div className="flex shrink-0 items-center gap-3 text-xs">
             <span className="max-w-36 truncate text-navy-300">{userName()}</span>
@@ -182,7 +183,7 @@ function Rail() {
         ))}
         {isDirection && <NavLink to="/equipe" className={({ isActive }) => bouton(isActive)}>{({ isActive }) => <>{trait(isActive)}<Users className="size-5" />{t('nav.team')}</>}</NavLink>}
         {isDirection && <NavLink to="/structure" className={({ isActive }) => bouton(isActive)}>{({ isActive }) => <>{trait(isActive)}<Building2 className="size-5" />{t('nav.structure')}</>}</NavLink>}
-        <NavLink to="/assistance" className={({ isActive }) => bouton(isActive)}>{({ isActive }) => <>{trait(isActive)}<LifeBuoy className="size-5" />{t('nav.support')}</>}</NavLink>
+        <NavLink to="/assistance" className={({ isActive }) => bouton(isActive)}>{({ isActive }) => <>{trait(isActive)}<span className="relative"><LifeBuoy className="size-5" /><span className="absolute -top-2 -right-3"><PastilleAssistance /></span></span>{t('nav.support')}</>}</NavLink>
         <div className="mt-auto flex flex-col items-center gap-2 text-[11px] text-navy-300">
           <div className="flex overflow-hidden rounded-[var(--radius-control)] border border-white/15">
             {(['fr', 'en'] as const).map((l) => <button key={l} onClick={() => setLangue(l)} className={`px-1.5 py-0.5 uppercase ${i18n.language === l ? 'bg-teal text-white' : 'hover:text-white'}`}>{l}</button>)}
@@ -259,6 +260,7 @@ export function AppShell() {
         <BandeauAbonnement />
         <Outlet />
       </main>
+      <AlerteAssistance />
     </div>
   );
 }

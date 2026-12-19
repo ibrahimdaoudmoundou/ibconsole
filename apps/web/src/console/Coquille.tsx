@@ -36,8 +36,9 @@ export const SECTIONS: Section[] = [
     { to: '/e/Formule', label: 'Formules et prix', icone: Tags },
     { to: '/e/Licence', label: 'Licences', icone: FileText },
   ] },
-  { cle: 'assistance', label: 'Assistance', icone: LifeBuoy, prefixes: ['/assistance', '/e/Ticket'], liens: [
+  { cle: 'assistance', label: 'Assistance', icone: LifeBuoy, prefixes: ['/assistance', '/e/Ticket', '/e/Article'], liens: [
     { to: '/assistance', label: 'Tickets', icone: LifeBuoy, compte: 'tickets' },
+    { to: '/e/Article', label: 'Articles d’aide', icone: BookOpen },
   ] },
   { cle: 'identites', label: 'Identités IBKeys', icone: KeyRound, prefixes: ['/identites'], liens: [
     { to: '/identites', label: 'Applications et comptes', icone: KeyRound },

@@ -10,6 +10,7 @@ import path from 'node:path';
 import pg from 'pg';
 
 process.env.CONSOLE_SECRET_MAITRE = 'secret-maitre-de-test-0123456789abcdef0123';
+process.env.JITSI_URL = 'https://meet.ibtech.test';
 const base = process.env.DATABASE_URL_TEST;
 const url = base?.replace(/\/[^/]+$/, '/ibconsole_routes');
 
@@ -238,6 +239,47 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
     expect((await request(app).get(`/api/cs/tickets/${t.body.id}`).set(h('ibrahim', true))).body).toMatchObject({ statut: 'EN_COURS', aRepondre: true });
     expect((await request(app).patch(`/api/cs/tickets/${t.body.id}`).set(h('ibrahim', true)).send({ statut: 'FERME' })).body).toMatchObject({ statut: 'FERME', aRepondre: false });
     expect((await request(app).post(`/api/public/assistance/tickets/${t.body.id}/messages`).set(p).send({ structure: { slug: 'college-bonamoussadi' }, auteur: {}, texte: 'encore' })).status).toBe(409);
+  });
+
+  it('propose un appel ou une assistance à distance depuis le ticket', async () => {
+    const { createHmac } = await import('node:crypto');
+    const cle = createHmac('sha256', process.env.CONSOLE_SECRET_MAITRE!).update('ibtech-plateforme:ibhotel').digest('hex');
+    const p = { Authorization: `Bearer ${cle}`, 'X-Produit': 'ibhotel' };
+    const t = await request(app).post('/api/public/assistance/tickets').set(p).send({ structure: { slug: 'hotel-akwa', nom: 'Hôtel Akwa' }, auteur: { nom: 'Linda Owona', email: 'linda@hotel-akwa.test' }, objet: 'Planning des chambres', description: 'Le planning ne s’affiche plus depuis ce matin' });
+    expect(t.status).toBe(201);
+    expect((await request(app).get('/api/cs/assistance/outils').set(h('ibrahim', true))).body).toEqual({ appel: true, priseEnMain: false });
+    expect((await request(app).post(`/api/cs/tickets/${t.body.id}/appel`).set(h('carla', true))).status).toBe(403);
+    const a = await request(app).post(`/api/cs/tickets/${t.body.id}/appel`).set(h('ibrahim', true));
+    expect(a.status, JSON.stringify(a.body)).toBe(201);
+    expect(a.body.lien).toMatch(/^https:\/\/meet\.ibtech\.test\/IBTech-TIC\d+-[0-9a-f]{12}$/);
+    expect(envois.at(-1)).toMatchObject({ canal: 'EMAIL', destinataires: [{ email: 'linda@hotel-akwa.test' }] });
+    // Sans MeshCentral configuré : refus explicite
+    expect((await request(app).post(`/api/cs/tickets/${t.body.id}/prise-en-main`).set(h('ibrahim', true))).status).toBe(503);
+    const fil = await request(app).get(`/api/public/assistance/tickets/${t.body.id}?structure=hotel-akwa`).set(p);
+    expect(fil.body.messages.at(-1)).toMatchObject({ deIbtech: true, genre: 'APPEL', lien: a.body.lien });
+    expect(fil.body).toMatchObject({ statut: 'ATTENTE_CLIENT', enAttenteDeVous: true });
+  });
+
+  it('publie la base de connaissances aux applications, avec recherche', async () => {
+    const { createHmac } = await import('node:crypto');
+    const cle = createHmac('sha256', process.env.CONSOLE_SECRET_MAITRE!).update('ibtech-plateforme:ibschool').digest('hex');
+    const p = { Authorization: `Bearer ${cle}`, 'X-Produit': 'ibschool' };
+    const tous = await request(app).get('/api/public/assistance/articles?structure=college-bonamoussadi').set(p);
+    expect(tous.status, JSON.stringify(tous.body)).toBe(200);
+    expect(tous.body.length).toBeGreaterThanOrEqual(8);
+    const r = await request(app).get('/api/public/assistance/articles?structure=college-bonamoussadi&q=' + encodeURIComponent('changer le logo')).set(p);
+    expect(r.body[0].titre).toMatch(/logo/i);
+    const a = await request(app).get(`/api/public/assistance/articles/${r.body[0].id}?structure=college-bonamoussadi`).set(p);
+    expect(a.body.contenu).toContain('Ma structure');
+    // Un article d'un autre produit ou non publié reste invisible
+    const produits = (await request(app).get('/api/e/Produit?pageSize=50').set(h('ibrahim', true))).body.data as { id: string; code: string }[];
+    const hotel = produits.find((x) => x.code === 'ibhotel')!;
+    const prive = await request(app).post('/api/e/Article').set(h('ibrahim', true)).send({ titre: 'Planning des chambres hors ligne', produitId: hotel.id, categorie: 'DEPANNAGE', contenu: 'Spécifique hôtel', publie: true });
+    expect(prive.status, JSON.stringify(prive.body)).toBe(201);
+    const brouillon = await request(app).post('/api/e/Article').set(h('ibrahim', true)).send({ titre: 'Planning brouillon', categorie: 'DEPANNAGE', contenu: 'Pas encore relu', publie: false });
+    expect((await request(app).get(`/api/public/assistance/articles/${prive.body.id}?structure=college-bonamoussadi`).set(p)).status).toBe(404);
+    expect((await request(app).get(`/api/public/assistance/articles/${brouillon.body.id}?structure=college-bonamoussadi`).set(p)).status).toBe(404);
+    expect((await request(app).get('/api/public/assistance/articles?structure=college-bonamoussadi&q=planning').set(p)).body).toHaveLength(0);
   });
 
   it('passe les échéances : rappel, grâce, puis lecture seule', async () => {

@@ -65,5 +65,12 @@
   "acces": {
     "titre": "Restricted access",
     "texte": "This data is restricted to certain roles (for example, clinical records to care staff). Ask management if you need access."
+  },
+  "assistance": {
+    "enAttente_one": "{{count}} request awaits your reply",
+    "enAttente_other": "{{count}} requests await your reply",
+    "reponseRecue": "IBTech has replied",
+    "lire": "Read the reply",
+    "fermer": "Close"
   }
 }

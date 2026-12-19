@@ -65,5 +65,12 @@
   "acces": {
     "titre": "Accès réservé",
     "texte": "Ces données sont réservées à certains rôles de l’établissement (par exemple le dossier clinique au personnel soignant). Demandez à la direction si vous en avez besoin."
+  },
+  "assistance": {
+    "enAttente_one": "{{count}} demande attend votre réponse",
+    "enAttente_other": "{{count}} demandes attendent votre réponse",
+    "reponseRecue": "IBTech vous a répondu",
+    "lire": "Lire la réponse",
+    "fermer": "Fermer"
   }
 }

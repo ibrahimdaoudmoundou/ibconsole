@@ -6,20 +6,24 @@
  *   produitsRouter  /api/public/assistance   appelé par les applications, clé du produit (Bearer + X-Produit)
  *   equipeRouter    /api/cs/tickets…          équipe IBTech (structure « ibtech »)
  */
-import { timingSafeEqual } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { Router, type Request } from 'express';
 import { and, asc, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { journal } from '../db/core.js';
-import { tAbonnement, tClient, tDemande, tProduit, tTicket, ticketMessages } from '../db/schema.js';
+import { tAbonnement, tArticle, tClient, tDemande, tProduit, tTicket, ticketMessages } from '../db/schema.js';
 import { HttpError } from '../lib/http.js';
 import { nextNumber } from '../lib/numbering.js';
 import { canWrite } from '../tenancy/tenant.js';
 import { ajouterJours, jourDouala } from './dates.js';
-import { cleProduit } from './reglages.js';
+import { cleProduit, reglages } from './reglages.js';
 import { orgIbtech } from './service.js';
 import { envoyerMessage } from './messages.js';
+import { assurerArticles } from './aide.js';
+
+let aideAssuree = false;
+async function aidePrete(db: Db, orgId: string) { if (!aideAssuree) { await assurerArticles(db, orgId); aideAssuree = true; } }
 
 export const STATUTS_TICKET = ['OUVERT', 'EN_COURS', 'ATTENTE_CLIENT', 'RESOLU', 'FERME'] as const;
 const maintenant = () => new Date().toISOString();
@@ -65,6 +69,34 @@ export function produitsRouter(db: Db) {
     return { org, produit, ticket };
   }
 
+  /** Base de connaissances : articles publiés pour ce produit (ou pour toutes les applications), avec recherche. */
+  r.get('/articles', async (req, res) => {
+    const q = z.object({ structure: structure.shape.slug, q: z.string().trim().max(120).optional() }).parse(req.query);
+    const { org, produit } = await contexte(req, q.structure);
+    await aidePrete(db, org.id);
+    const conds: SQL[] = [eq(tArticle.organisationId, org.id), eq(tArticle.publie, true), or(eq(tArticle.produitId, produit.id), sql`${tArticle.produitId} is null`)!];
+    let rang: SQL<number> | null = null;
+    if (q.q) {
+      const mots = q.q.split(/\s+/).filter((m) => m.length >= 3).slice(0, 6);
+      if (mots.length) {
+        const champs = (m: string) => or(ilike(tArticle.titre, `%${m}%`), ilike(tArticle.resume, `%${m}%`), ilike(tArticle.motsCles, `%${m}%`), ilike(tArticle.contenu, `%${m}%`))!;
+        conds.push(or(...mots.map(champs))!);
+        rang = sql<number>`(${sql.join(mots.map((m) => sql`(case when ${tArticle.titre} ilike ${'%' + m + '%'} then 3 else 0 end + case when ${tArticle.motsCles} ilike ${'%' + m + '%'} then 2 else 0 end + case when ${tArticle.resume} ilike ${'%' + m + '%'} then 1 else 0 end)`), sql` + `)})`;
+      }
+    }
+    const rows = await db.select({ id: tArticle.id, titre: tArticle.titre, resume: tArticle.resume, categorie: tArticle.categorie })
+      .from(tArticle).where(and(...conds)).orderBy(...(rang ? [desc(rang)] : []), asc(tArticle.ordre), asc(tArticle.titre)).limit(q.q ? 8 : 50);
+    res.json(rows);
+  });
+
+  r.get('/articles/:id', async (req, res) => {
+    const slug = structure.shape.slug.parse(req.query.structure);
+    const { org, produit } = await contexte(req, slug);
+    const [a] = await db.select().from(tArticle).where(and(eq(tArticle.organisationId, org.id), eq(tArticle.id, z.uuid().parse(req.params.id)), eq(tArticle.publie, true), or(eq(tArticle.produitId, produit.id), sql`${tArticle.produitId} is null`)));
+    if (!a) throw new HttpError(404, 'Article introuvable');
+    res.json({ id: a.id, titre: a.titre, resume: a.resume, categorie: a.categorie, contenu: a.contenu, misAJour: a.updatedAt });
+  });
+
   r.get('/tickets', async (req, res) => {
     const slug = structure.shape.slug.parse(req.query.structure);
     const { org, produit } = await contexte(req, slug);
@@ -76,7 +108,7 @@ export function produitsRouter(db: Db) {
     const slug = structure.shape.slug.parse(req.query.structure);
     const { ticket } = await contexte(req, slug, String(req.params.id));
     const messages = await fil(db, ticket!.id, false);
-    res.json({ ...pourClient(ticket!), messages: messages.map((m) => ({ id: m.id, deIbtech: m.deIbtech, auteur: m.deIbtech ? `${m.auteur} · IBTech` : m.auteur, texte: m.texte, createdAt: m.createdAt })) });
+    res.json({ ...pourClient(ticket!), messages: messages.map((m) => ({ id: m.id, deIbtech: m.deIbtech, auteur: m.deIbtech ? `${m.auteur} · IBTech` : m.auteur, texte: m.texte, genre: m.genre, lien: m.lien, createdAt: m.createdAt })) });
   });
 
   r.post('/tickets', async (req, res) => {
@@ -165,6 +197,43 @@ export function equipeRouter(db: Db) {
     }
     res.status(201).json({ ok: true, statut });
   });
+
+  /** Outils d'assistance disponibles (selon la configuration du serveur). */
+  r.get('/cs/assistance/outils', async (req, res) => {
+    await aidePrete(db, req.org!.id);
+    res.json({ appel: !!reglages.JITSI_URL, priseEnMain: !!reglages.MESHCENTRAL_INVITATION_URL });
+  });
+
+  /** Invitation du client : appel (Jitsi) ou assistance à distance (MeshCentral). Le lien apparaît dans le fil du ticket. */
+  async function inviter(req: Request, genre: 'APPEL' | 'PRISE_EN_MAIN') {
+    exiger(req);
+    const id = z.uuid().parse(req.params.id);
+    const [t] = await db.select().from(tTicket).where(and(eq(tTicket.organisationId, req.org!.id), eq(tTicket.id, id)));
+    if (!t) throw new HttpError(404, 'Ticket introuvable');
+    if (t.statut === 'FERME') throw new HttpError(409, 'Ticket fermé');
+    let lien: string, texte: string;
+    if (genre === 'APPEL') {
+      if (!reglages.JITSI_URL) throw new HttpError(503, 'Les appels ne sont pas encore configurés (JITSI_URL)');
+      // Salle imprévisible, propre au ticket
+      lien = `${reglages.JITSI_URL.replace(/\/$/, '')}/IBTech-${(t.numero ?? t.id.slice(0, 8)).replace(/[^A-Za-z0-9]/g, '')}-${randomBytes(6).toString('hex')}`;
+      texte = 'IBTech vous invite à un appel (audio, vidéo et partage d’écran). Cliquez sur « Rejoindre l’appel » : il s’ouvre dans votre navigateur, sans installation.';
+    } else {
+      if (!reglages.MESHCENTRAL_INVITATION_URL) throw new HttpError(503, 'L’assistance à distance n’est pas encore configurée (MESHCENTRAL_INVITATION_URL)');
+      lien = reglages.MESHCENTRAL_INVITATION_URL;
+      texte = 'IBTech vous propose une assistance à distance sur votre ordinateur. Rien ne se fait sans votre accord : vous installez l’agent IBTech, vous acceptez chaque session et vous pouvez l’arrêter à tout moment.';
+    }
+    const qui = req.user!.name || req.user!.email || 'IBTech';
+    await db.insert(ticketMessages).values({ organisationId: req.org!.id, ticketId: id, deIbtech: true, auteur: qui, texte, genre, lien });
+    await db.update(tTicket).set({ statut: 'ATTENTE_CLIENT', aRepondre: false, dernierMessage: maintenant(), updatedAt: maintenant() }).where(eq(tTicket.id, id));
+    await db.insert(journal).values({ organisationId: req.org!.id, userId: req.user!.id, action: 'UPDATE', entite: 'Ticket', entiteId: id, details: { action: genre === 'APPEL' ? 'appel' : 'prise_en_main' } });
+    if (t.auteurEmail) {
+      await envoyerMessage({ canal: 'EMAIL', destinataires: [{ nom: t.auteur, email: t.auteurEmail }], objet: `${genre === 'APPEL' ? 'Appel IBTech' : 'Assistance à distance IBTech'} : ${t.objet} (${t.numero})`,
+        corps: `Bonjour ${t.auteur ?? ''},\n\n${texte}\n\n${genre === 'APPEL' ? 'Rejoindre l’appel' : 'Télécharger l’agent IBTech'} : ${lien}\n\nL'équipe IBTech` }).catch(() => undefined);
+    }
+    return { ok: true, lien };
+  }
+  r.post('/cs/tickets/:id/appel', async (req, res) => { res.status(201).json(await inviter(req, 'APPEL')); });
+  r.post('/cs/tickets/:id/prise-en-main', async (req, res) => { res.status(201).json(await inviter(req, 'PRISE_EN_MAIN')); });
 
   r.patch('/cs/tickets/:id', async (req, res) => {
     exiger(req);

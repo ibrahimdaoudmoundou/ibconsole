@@ -123,7 +123,7 @@ export function compteRouter(db: Db) {
   r.get('/compte/tickets/:id', async (req, res) => {
     const { t } = await ticketDuClient(req, String(req.params.id));
     const messages = await db.select().from(ticketMessages).where(and(eq(ticketMessages.ticketId, t.id), eq(ticketMessages.interne, false))).orderBy(ticketMessages.createdAt);
-    res.json({ ...t, messages: messages.map((m) => ({ id: m.id, deIbtech: m.deIbtech, auteur: m.auteur, texte: m.texte, createdAt: m.createdAt })) });
+    res.json({ ...t, messages: messages.map((m) => ({ id: m.id, deIbtech: m.deIbtech, auteur: m.auteur, texte: m.texte, genre: m.genre, lien: m.lien, createdAt: m.createdAt })) });
   });
   r.post('/compte/tickets/:id/messages', async (req, res) => {
     const { org, t } = await ticketDuClient(req, String(req.params.id));

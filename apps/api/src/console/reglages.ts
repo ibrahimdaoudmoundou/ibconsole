@@ -14,6 +14,10 @@ const env = z.object({
   CONSOLE_PUBLIC_URL: z.url().default('https://console.ibtech.click'),
   /** Adresse de la console d'administration IBKeys (liens directs). */
   IBKEYS_CONSOLE_URL: z.url().default('https://ibkeys.ibtech.click/admin/master/console/#/ibkeys'),
+  /** Appels et partage d'écran (Jitsi Meet auto-hébergé, ex. https://meet.ibtech.click). Sans adresse, le bouton reste masqué. */
+  JITSI_URL: z.url().optional(),
+  /** Assistance à distance (MeshCentral) : lien d'invitation d'un groupe d'appareils. Sans lien, le bouton reste masqué. */
+  MESHCENTRAL_INVITATION_URL: z.url().optional(),
   /** Durée de l'essai gratuit (jours). */
   ESSAI_JOURS: z.coerce.number().int().min(1).max(90).default(30),
 }).parse(process.env);

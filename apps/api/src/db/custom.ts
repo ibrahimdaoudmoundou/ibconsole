@@ -15,5 +15,9 @@ export const ticketMessages = pgTable('ticket_messages', {
   interne: boolean().notNull().default(false),
   auteur: varchar({ length: 160 }).notNull(),
   texte: text().notNull(),
+  /** MESSAGE, APPEL (invitation à un appel audio/vidéo avec partage d'écran) ou PRISE_EN_MAIN (assistance à distance). */
+  genre: varchar({ length: 20 }).notNull().default('MESSAGE'),
+  /** Lien de l'appel ou de l'agent d'assistance à distance. */
+  lien: text(),
   createdAt: timestamp({ withTimezone: true, mode: 'string' }).notNull().defaultNow(),
 }, (t) => [index('ticket_messages_ticket_idx').on(t.ticketId, t.createdAt)]);
