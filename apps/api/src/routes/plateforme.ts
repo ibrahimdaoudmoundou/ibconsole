@@ -92,13 +92,16 @@ export function plateformeRouter(db: Db) {
     res.json(lireProfil(o));
   });
 
-  /** Données de démonstration pour une structure (une seule fois, sauf { force: true }). */
+  /** Données de démonstration pour une structure (une seule fois, sauf { force: true } ou { seulement: [entités] }). */
   r.post('/organisations/:slug/demonstration', async (req, res) => {
-    const { force, parEntite } = z.object({ force: z.boolean().default(false), parEntite: z.number().int().min(1).max(10).default(4) }).parse(req.body ?? {});
+    const { force, parEntite, seulement } = z.object({ force: z.boolean().default(false), parEntite: z.number().int().min(1).max(10).default(4), seulement: z.array(z.string().max(60)).max(20).optional() }).parse(req.body ?? {});
     const [o] = await db.select().from(organisations).where(eq(organisations.slug, String(req.params.slug)));
     if (!o) throw new HttpError(404, 'Structure introuvable');
-    if (!force && (await dejaSemee(db, o.id))) throw new HttpError(409, 'Données de démonstration déjà créées pour cette structure');
-    res.status(201).json(await semerDemonstration(db, o, parEntite));
+    if (seulement?.length) {
+      const inconnues = seulement.filter((nom) => !spec.entities.some((e) => e.name === nom));
+      if (inconnues.length) throw new HttpError(400, `Entités inconnues : ${inconnues.join(', ')}`);
+    } else if (!force && (await dejaSemee(db, o.id))) throw new HttpError(409, 'Données de démonstration déjà créées pour cette structure');
+    res.status(201).json(await semerDemonstration(db, o, parEntite, seulement));
   });
 
   r.get('/organisations/:slug', async (req, res) => {

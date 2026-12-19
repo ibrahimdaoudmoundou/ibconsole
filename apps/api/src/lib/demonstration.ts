@@ -7,7 +7,7 @@
  * le générateur, et une référence s'écrit { ref: 'Entite', i: 0 } (la i-ème fiche créée de cette entité).
  */
 import { and, eq } from 'drizzle-orm';
-import type { PgTable } from 'drizzle-orm/pg-core';
+import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { Request } from 'express';
 import { entitySchema, spec, type EntitySpec, type FieldSpec } from '@ibconsole/shared';
 import type { Db } from '../db/client.js';
@@ -73,7 +73,11 @@ function ordre(): EntitySpec[] {
   return out;
 }
 
-export async function semerDemonstration(db: Db, org: { id: string; slug: string; nom: string }, parEntite = 4): Promise<Bilan> {
+/**
+ * `seulement` : ne compléter que ces entités (celles qu'une version précédente avait sautées) ; les références
+ * pointent alors vers les fiches déjà présentes dans la structure, dans leur ordre de création.
+ */
+export async function semerDemonstration(db: Db, org: { id: string; slug: string; nom: string }, parEntite = 4, seulement?: string[]): Promise<Bilan> {
   const req = { org: { id: org.id, slug: org.slug, nom: org.nom, role: 'ADMIN' }, user: { id: 'demonstration', name: 'Démonstration', email: null, roles: ['ADMIN'] } } as unknown as Request;
   const ids: Record<string, string[]> = {};
   const bilan: Bilan = { crees: {}, sautes: {} };
@@ -101,8 +105,19 @@ export async function semerDemonstration(db: Db, org: { id: string; slug: string
     }
   }
 
+  if (seulement?.length) {
+    for (const e of spec.entities) {
+      const table = (entityTables as unknown as Record<string, PgTable & { id: AnyPgColumn; organisationId: AnyPgColumn; createdAt: AnyPgColumn }>)[e.name];
+      if (!table) continue;
+      const lignes = (await db.select({ id: table.id }).from(table as PgTable).where(eq(table.organisationId, org.id)).orderBy(table.createdAt)) as Array<{ id: string }>;
+      ids[e.name] = lignes.map((l) => l.id);
+    }
+    for (const nom of seulement) ids[nom] = [];
+  }
+
   let n = 0;
   for (const e of ordre()) {
+    if (seulement?.length && !seulement.includes(e.name)) continue;
     if (fichesPerso[e.name]) { for (const f of fichesPerso[e.name]!) await creer(e, f); continue; }
     for (let k = 0; k < parEntite; k++) {
       n += 1;

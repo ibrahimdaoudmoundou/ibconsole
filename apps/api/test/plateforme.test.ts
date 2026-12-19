@@ -104,6 +104,12 @@ describe.skipIf(!base)('API plateforme', () => {
     if (process.env.DEMO_BILAN) (await import('node:fs')).writeFileSync(process.env.DEMO_BILAN, JSON.stringify(d.body, null, 1));
     expect(crees).toBeGreaterThan(spec.entities.length); // au moins une fiche par entité en moyenne
     expect((await request(app).post('/api/plateforme/organisations/client-essai/demonstration').set(cle).send({})).status).toBe(409);
+    // compléter une entité précise, en s'appuyant sur les fiches existantes
+    const derniere = spec.entities[spec.entities.length - 1]!.name;
+    const c = await request(app).post('/api/plateforme/organisations/client-essai/demonstration').set(cle).send({ seulement: [derniere] });
+    expect(c.status, JSON.stringify(c.body)).toBe(201);
+    expect(Object.keys(c.body.crees).every((k) => k === derniere)).toBe(true);
+    expect((await request(app).post('/api/plateforme/organisations/client-essai/demonstration').set(cle).send({ seulement: ['Inexistante'] })).status).toBe(400);
   });
 
   it('relaie les tickets d’assistance vers IBTech Console avec la clé du produit', async () => {
