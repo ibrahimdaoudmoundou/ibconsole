@@ -9,6 +9,9 @@ import { notchPay } from './payments/notchpay.js';
 import { ibpaid } from './payments/ibpaid.js';
 
 await runMigrations();
+if (!/localhost|127\.0\.0\.1/.test(config.DATABASE_URL) && !config.DATABASE_CA_CERT) {
+  logger.warn({ securite: 'tls_base_non_verifie' }, 'Base de données : connexion chiffrée, certificat non vérifié (DATABASE_CA_CERT absent)');
+}
 if (config.IBPAID_API_KEY) {
   configurerFournisseur(ibpaid({ cleApi: config.IBPAID_API_KEY, secretWebhook: config.IBPAID_WEBHOOK_SECRET, url: config.IBPAID_URL }));
   logger.info(`Paiement mobile : IBPaid (${config.IBPAID_API_KEY.startsWith('sk_test_') ? 'test' : 'production'})`);

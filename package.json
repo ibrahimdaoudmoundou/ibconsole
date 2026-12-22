@@ -2,7 +2,7 @@
   "name": "ibconsole",
   "private": true,
   "version": "0.1.0",
-  "description": "IBTech Console \u2014 Produits, clients, abonnements, licences et paiements des applications IBTech.",
+  "description": "IBTech Console — Produits, clients, abonnements, licences et paiements des applications IBTech.",
   "license": "UNLICENSED",
   "packageManager": "pnpm@10.18.0",
   "engines": {
@@ -17,5 +17,11 @@
     "db:generate": "pnpm --filter @ibconsole/api db:generate",
     "db:migrate": "pnpm --filter @ibconsole/api db:migrate",
     "db:seed": "pnpm --filter @ibconsole/api db:seed"
+  },
+  "pnpm": {
+    "overrides": {
+      "unzipper@<0.12.5": "^0.12.5",
+      "uuid@<11.1.1": "^11.1.1"
+    }
   }
 }

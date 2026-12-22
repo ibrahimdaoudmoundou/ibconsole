@@ -351,6 +351,12 @@ export const spec: ProductSpec = {
           "label": "Notes",
           "labelEn": "Notes"
         }
+      ],
+      "write": [
+        "DIRECTION",
+        "COMMERCIAL",
+        "SUPPORT",
+        "COMPTABLE"
       ]
     },
     {
@@ -923,6 +929,12 @@ export const spec: ProductSpec = {
           "label": "Notes de suivi",
           "labelEn": "Follow-up notes"
         }
+      ],
+      "write": [
+        "DIRECTION",
+        "COMMERCIAL",
+        "SUPPORT",
+        "COMPTABLE"
       ]
     },
     {
@@ -1070,6 +1082,12 @@ export const spec: ProductSpec = {
           "label": "Réponse",
           "labelEn": "Answer"
         }
+      ],
+      "write": [
+        "DIRECTION",
+        "COMMERCIAL",
+        "SUPPORT",
+        "COMPTABLE"
       ]
     },
     {

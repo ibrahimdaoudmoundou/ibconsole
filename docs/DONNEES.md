@@ -85,7 +85,7 @@ Lecture : tous les membres · écriture : `DIRECTION` · suppression : `DIRECTIO
 | `proprietaireId` | string |  | Compte IBKeys du titulaire / IBKeys account |
 | `notes` | text |  | Notes / Notes |
 
-Lecture : tous les membres · écriture : tous les rôles · suppression : `DIRECTION`.
+Lecture : tous les membres · écriture : `DIRECTION`, `COMMERCIAL`, `SUPPORT`, `COMPTABLE` · suppression : `DIRECTION`, `COMMERCIAL`, `SUPPORT`, `COMPTABLE`.
 
 ### Abonnement (`Abonnement`, table `abonnement`)
 
@@ -179,7 +179,7 @@ Lecture : tous les membres · écriture : `DIRECTION`, `COMMERCIAL` · suppressi
 | `montantDevis` | money |  | Montant du devis (FCFA) / Quote (XAF) |
 | `notes` | text |  | Notes de suivi / Follow-up notes |
 
-Lecture : tous les membres · écriture : tous les rôles · suppression : `DIRECTION`.
+Lecture : tous les membres · écriture : `DIRECTION`, `COMMERCIAL`, `SUPPORT`, `COMPTABLE` · suppression : `DIRECTION`, `COMMERCIAL`, `SUPPORT`, `COMPTABLE`.
 
 ### Ticket (`Ticket`, table `ticket`)
 
@@ -202,7 +202,7 @@ Lecture : tous les membres · écriture : tous les rôles · suppression : `DIRE
 | `dernierMessage` | datetime |  | Dernier message / Last message |
 | `reponse` | text |  | Réponse / Answer |
 
-Lecture : tous les membres · écriture : tous les rôles · suppression : `DIRECTION`.
+Lecture : tous les membres · écriture : `DIRECTION`, `COMMERCIAL`, `SUPPORT`, `COMPTABLE` · suppression : `DIRECTION`, `COMMERCIAL`, `SUPPORT`, `COMPTABLE`.
 
 ### Article d’aide (`Article`, table `article`)
 

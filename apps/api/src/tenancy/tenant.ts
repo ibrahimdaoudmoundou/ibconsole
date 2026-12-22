@@ -67,8 +67,9 @@ export const controleAbonnement: RequestHandler = (req, res, next) => {
 };
 
 /** Le rôle local dans l'organisation prime ; ADMIN plateforme passe toujours. */
+/** Refus par défaut (TSH-001 §3.2) : une liste vide n'autorise personne, sauf l'administrateur plateforme. */
 export function canWrite(role: string, allowed: readonly string[]) {
-  return role === PLATFORM_ADMIN || allowed.length === 0 || allowed.includes(role);
+  return role === PLATFORM_ADMIN || allowed.includes(role);
 }
 
 /** Rôle d'un espace externe (parent, client…) : n'a accès qu'à /api/portail/*. */

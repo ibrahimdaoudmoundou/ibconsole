@@ -81,7 +81,7 @@ export function produitsRouter(db: Db) {
       if (mots.length) {
         const champs = (m: string) => or(ilike(tArticle.titre, `%${m}%`), ilike(tArticle.resume, `%${m}%`), ilike(tArticle.motsCles, `%${m}%`), ilike(tArticle.contenu, `%${m}%`))!;
         conds.push(or(...mots.map(champs))!);
-        rang = sql<number>`(${sql.join(mots.map((m) => sql`(case when ${tArticle.titre} ilike ${'%' + m + '%'} then 3 else 0 end + case when ${tArticle.motsCles} ilike ${'%' + m + '%'} then 2 else 0 end + case when ${tArticle.resume} ilike ${'%' + m + '%'} then 1 else 0 end)`), sql` + `)})`;
+        rang = sql<number>`(${sql.join(mots.map((m) => sql`(case when ${tArticle.titre} ilike ${'%' + m + '%'} then 3 else 0 end + case when ${tArticle.motsCles} ilike ${'%' + m + '%'} then 2 else 0 end + case when ${tArticle.resume} ilike ${'%' + m + '%'} then 1 else 0 end)`), sql` + `)})`; // nosemgrep: raw-html-format -- gabarit SQL Drizzle : valeurs paramétrées, pas de HTML
       }
     }
     const rows = await db.select({ id: tArticle.id, titre: tArticle.titre, resume: tArticle.resume, categorie: tArticle.categorie })

@@ -88,7 +88,7 @@ export function entitiesRouter(db: Db) {
 
   r.post('/:entity', async (req, res) => {
     const { entity, table } = resolve(req.params.entity);
-    if (!canWrite(req.org!.role, entity.write ?? [])) throw new HttpError(403, 'Accès refusé');
+    if (!canWrite(req.org!.role, entity.write ?? [spec.roles[0]!])) throw new HttpError(403, 'Accès refusé');
     exigerChampsAutorises(entity, req, req.body);
     const data = entitySchema(entity).parse(req.body);
     await entityGuards[entity.name]?.({ db, req, op: 'create', data });
@@ -110,7 +110,7 @@ export function entitiesRouter(db: Db) {
 
   r.patch('/:entity/:id', async (req, res) => {
     const { entity, table, cols } = resolve(req.params.entity);
-    if (!canWrite(req.org!.role, entity.write ?? [])) throw new HttpError(403, 'Accès refusé');
+    if (!canWrite(req.org!.role, entity.write ?? [spec.roles[0]!])) throw new HttpError(403, 'Accès refusé');
     exigerChampsAutorises(entity, req, req.body);
     const data = entitySchema(entity, true).parse(req.body);
     await entityGuards[entity.name]?.({ db, req, op: 'update', id: req.params.id, data });

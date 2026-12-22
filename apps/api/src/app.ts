@@ -65,6 +65,22 @@ export function createApp({ db, verify }: AppDeps): Express {
 
   app.get('/api/health', (_req, res) => res.json({ ok: true, service: 'ibconsole' }));
 
+  // TSH-001 §9 : les réponses de l'API (données personnelles, données des structures) ne sont jamais mises en cache
+  // partagé ni conservées par le navigateur. Les routes publiques des vitrines gardent leur propre politique.
+  // TSH-001 §10 : chaque accès refusé (401, 403) est journalisé, sans jeton ni corps de requête.
+  app.use('/api', (req, res, next) => {
+    if (!req.path.startsWith('/public/')) res.setHeader('Cache-Control', 'no-store');
+    res.on('finish', () => {
+      if (res.statusCode === 401 || res.statusCode === 403) {
+        logger.warn(
+          { securite: 'acces_refuse', statut: res.statusCode, methode: req.method, route: req.baseUrl + req.path, utilisateur: req.user?.id ?? null, organisation: req.header('X-Organisation') ?? null, ip: req.ip },
+          'Accès refusé',
+        );
+      }
+    });
+    next();
+  });
+
   // Routes publiques (notifications signées…) : avant l'authentification, avec leur propre limite
   // Notifications IBPaid : même traitement que les notifications de paiement existantes (route /paiements/notchpay
   // de chaque produit) ; le corps brut signé reste intact, seul l'objet lu par la route est mis au format attendu.

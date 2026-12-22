@@ -9,7 +9,7 @@ import request from 'supertest';
 import path from 'node:path';
 import pg from 'pg';
 
-process.env.CONSOLE_SECRET_MAITRE = 'secret-maitre-de-test-0123456789abcdef0123';
+process.env.CONSOLE_SECRET_MAITRE = 'secret-maitre-de-test-0123456789abcdef0123'; // gitleaks:allow (secret factice de test)
 process.env.JITSI_URL = 'https://meet.ibtech.test';
 const base = process.env.DATABASE_URL_TEST;
 const url = base?.replace(/\/[^/]+$/, '/ibconsole_routes');

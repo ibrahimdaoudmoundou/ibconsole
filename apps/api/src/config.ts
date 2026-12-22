@@ -22,6 +22,8 @@ const env = z
     /** IBTech Console : adresse (liens « S'abonner », tarifs) et clé de l'API plateforme (≥ 32 caractères, propre au produit). */
     CONSOLE_URL: z.url().default('https://console.ibtech.click'),
     CONSOLE_CLE: z.string().min(32).optional(),
+    /** Certificat (PEM) de l'autorité de la base : active la vérification TLS du serveur PostgreSQL. */
+    DATABASE_CA_CERT: z.string().optional(),
     /** Schéma PostgreSQL dédié quand plusieurs applications partagent une base (ex. « ibschool »). */
     DATABASE_SCHEMA: z.string().regex(/^[a-z_][a-z0-9_]*$/).default('public'),
   })
