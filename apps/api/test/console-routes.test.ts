@@ -24,6 +24,7 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
   const envois: { canal: string; destinataires: unknown[]; objet: string }[] = [];
   let produitEnPanne = false;
   let statutOperateur: 'EN_ATTENTE' | 'REUSSI' = 'EN_ATTENTE';
+  let derniereReference = '';
   const ibkeysActions: string[] = [];
   const users: Record<string, { id: string; email: string; name: string; roles: string[] }> = {
     ibrahim: { id: 'u-ibrahim', email: 'ibrahim@ibtech.click', name: 'Ibrahim', roles: ['ADMIN'] },
@@ -69,7 +70,7 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
     const { definirExpediteur } = await import('../src/console/messages.js');
     definirExpediteur(async (e) => { envois.push({ canal: e.canal, destinataires: e.destinataires, objet: e.objet }); return e.canal === 'EMAIL' ? { envoyes: e.destinataires.filter((d) => d.email).length, echecs: e.destinataires.filter((d) => !d.email).length, liens: [] } : { envoyes: 0, echecs: 0, liens: e.destinataires.map((d) => ({ nom: String(d.nom), lien: `https://wa.me/237${String(d.telephone).replace(/\D/g, '').slice(-9)}` })) }; });
     const { configurerFournisseur } = await import('../src/payments/index.js');
-    configurerFournisseur({ nom: 'test', async demander(d) { return { referenceExterne: `ext-${d.reference}`, statut: 'EN_ATTENTE' }; }, async statut() { return { statut: statutOperateur, montant: 1_000_000 }; }, signatureValide: () => true });
+    configurerFournisseur({ nom: 'test', async demander(d) { derniereReference = d.reference; return { referenceExterne: `ext-${d.reference}`, statut: 'EN_ATTENTE' }; }, async statut() { return { statut: statutOperateur, montant: 1_000_000 }; }, signatureValide: () => true });
     const { definirIbkeys } = await import('../src/console/identites.js');
     definirIbkeys({
       async applications() { return [{ id: 'c-school', clientId: 'ibschool', nom: 'IBSchool', type: 'spa', actif: true, adresse: 'https://school.ibtech.click', lien: 'https://ibkeys/x' }, { id: 'c-massa', clientId: 'massa', nom: 'Massa', type: 'spa', actif: true, adresse: null, lien: 'l' }]; },
@@ -152,6 +153,10 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
     expect(p.status, JSON.stringify(p.body)).toBe(201);
     expect((await request(app).get(`/api/compte/paiements/${p.body.paiementId}`).set(h('paul'))).body.statut).toBe('EN_ATTENTE');
     statutOperateur = 'REUSSI';
+    // Notification IBPaid (format data.object) : traitée comme les autres notifications de paiement
+    const notif = await request(app).post('/api/public/paiements/ibpaid').send({ id: 'evt_1', object: 'event', type: 'payment.succeeded', data: { object: { id: 'pay_x', status: 'succeeded', amount: 350_000, reference: derniereReference, metadata: { reference: derniereReference } } } });
+    expect(notif.status, JSON.stringify(notif.body)).toBe(200);
+    expect(notif.body).toMatchObject({ ok: true, statut: 'REUSSI' });
     expect((await request(app).get(`/api/compte/paiements/${p.body.paiementId}`).set(h('paul'))).body.statut).toBe('REUSSI');
     expect((await request(app).get(`/api/compte/paiements/${p.body.paiementId}`).set(h('paul'))).body.statut).toBe('REUSSI'); // idempotent
     const moi = (await request(app).get('/api/compte').set(h('paul'))).body;

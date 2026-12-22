@@ -6,9 +6,13 @@ import { ibkeysVerifier } from './auth/ibkeys.js';
 import { logger } from './lib/logger.js';
 import { configurerFournisseur } from './payments/index.js';
 import { notchPay } from './payments/notchpay.js';
+import { ibpaid } from './payments/ibpaid.js';
 
 await runMigrations();
-if (config.NOTCHPAY_PUBLIC_KEY) {
+if (config.IBPAID_API_KEY) {
+  configurerFournisseur(ibpaid({ cleApi: config.IBPAID_API_KEY, secretWebhook: config.IBPAID_WEBHOOK_SECRET, url: config.IBPAID_URL }));
+  logger.info(`Paiement mobile : IBPaid (${config.IBPAID_API_KEY.startsWith('sk_test_') ? 'test' : 'production'})`);
+} else if (config.NOTCHPAY_PUBLIC_KEY) {
   configurerFournisseur(notchPay({ clePublique: config.NOTCHPAY_PUBLIC_KEY, secretWebhook: config.NOTCHPAY_WEBHOOK_SECRET }));
   logger.info(`Paiement mobile : NotchPay (${config.NOTCHPAY_PUBLIC_KEY.startsWith('pk_test_') ? 'test' : 'production'})`);
 }

@@ -60,3 +60,46 @@ describe('numéros camerounais', () => {
     expect(operateurProbable('+237 650 000 000')).toBe('MTN_MOMO');
   });
 });
+
+describe('IBPaid', async () => {
+  const { ibpaid, statutIbpaid, normaliserEvenementIbpaid } = await import('../src/payments/ibpaid.js');
+
+  it('crée le paiement avec la méthode, le téléphone et une clé d’idempotence', async () => {
+    const { impl, appels } = faux([{ status: 201, body: { id: 'pay_abc', status: 'processing', amount: 25000 } }]);
+    const p = ibpaid({ cleApi: 'sk_test_x', fetchImpl: impl });
+    const r = await p.demander({ montant: 25000, telephone: '+237677123456', methode: 'ORANGE_MONEY', reference: 'PAI-1', description: 'Inscription', client: { nom: 'Awa', email: 'awa@x.cm' } });
+    expect(r).toEqual({ referenceExterne: 'pay_abc', statut: 'EN_ATTENTE' });
+    expect(appels[0]!.url).toBe('https://paid.ibtech.click/v1/payments');
+    const h = appels[0]!.init.headers as Record<string, string>;
+    expect(h).toMatchObject({ Authorization: 'Bearer sk_test_x', 'Idempotency-Key': 'PAI-1' });
+    expect(JSON.parse(String(appels[0]!.init.body))).toMatchObject({ amount: 25000, currency: 'XAF', method: 'orange_money', phone: '237677123456', reference: 'PAI-1', metadata: { reference: 'PAI-1' } });
+  });
+
+  it('remonte les erreurs et lit le statut confirmé', async () => {
+    const e = faux([{ status: 401, body: { error: { message: 'Clé API invalide' } } }]);
+    await expect(ibpaid({ cleApi: 'k', fetchImpl: e.impl }).demander({ montant: 1, telephone: '+237690000000', methode: 'MTN_MOMO', reference: 'r', description: 'x', client: { nom: 'A' } })).rejects.toThrow('Clé API invalide');
+    const s = faux([{ body: { id: 'pay_abc', status: 'succeeded', amount: 25000 } }]);
+    expect(await ibpaid({ cleApi: 'k', fetchImpl: s.impl, url: 'https://paid.test/' }).statut('pay_abc')).toEqual({ statut: 'REUSSI', montant: 25000, motif: undefined });
+    expect(s.appels[0]!.url).toBe('https://paid.test/v1/payments/pay_abc');
+    expect(['succeeded', 'failed', 'expired', 'canceled', 'processing', 'pending', undefined].map((x) => statutIbpaid(x))).toEqual(['REUSSI', 'ECHOUE', 'ECHOUE', 'ANNULE', 'EN_ATTENTE', 'EN_ATTENTE', 'EN_ATTENTE']);
+  });
+
+  it('vérifie la signature horodatée et refuse le rejeu', () => {
+    const now = 1_766_000_000_000;
+    const p = ibpaid({ cleApi: 'k', secretWebhook: 'whsec_test', maintenant: () => now });
+    const corps = Buffer.from(JSON.stringify({ type: 'payment.succeeded' }));
+    const signe = (t: number, c = corps) => `t=${t},v1=${crypto.createHmac('sha256', 'whsec_test').update(`${t}.`).update(c).digest('hex')}`;
+    const t = Math.floor(now / 1000);
+    expect(p.signatureValide(corps, { 'ibpaid-signature': signe(t) })).toBe(true);
+    expect(p.signatureValide(Buffer.from('{"type":"autre"}'), { 'ibpaid-signature': signe(t) })).toBe(false);
+    expect(p.signatureValide(corps, { 'ibpaid-signature': signe(t - 600) })).toBe(false); // trop ancien
+    expect(p.signatureValide(corps, {})).toBe(false);
+    expect(ibpaid({ cleApi: 'k' }).signatureValide(corps, { 'ibpaid-signature': signe(t) })).toBe(false); // sans secret
+  });
+
+  it('présente l’événement au format lu par les routes de notification', () => {
+    expect(normaliserEvenementIbpaid({ type: 'payment.succeeded', data: { object: { id: 'pay_1', status: 'succeeded', metadata: { reference: 'PAI-9' } } } }))
+      .toMatchObject({ type: 'payment.succeeded', data: { id: 'pay_1', reference: 'PAI-9', merchant_reference: 'PAI-9', status: 'succeeded' } });
+    expect(normaliserEvenementIbpaid({ data: { reference: 'x' } })).toEqual({ data: { reference: 'x' } });
+  });
+});

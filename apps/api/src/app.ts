@@ -17,6 +17,7 @@ import { customRouter } from './routes/custom.js';
 import { structureRouter } from './routes/structure.js';
 import { assistanceRouter } from './routes/assistance.js';
 import { publicRouter } from './routes/public.js';
+import { normaliserEvenementIbpaid } from './payments/ibpaid.js';
 import { compteRouter } from './routes/compte.js';
 import { plateformeRouter } from './routes/plateforme.js';
 import { errorHandler } from './lib/http.js';
@@ -65,6 +66,13 @@ export function createApp({ db, verify }: AppDeps): Express {
   app.get('/api/health', (_req, res) => res.json({ ok: true, service: 'ibconsole' }));
 
   // Routes publiques (notifications signées…) : avant l'authentification, avec leur propre limite
+  // Notifications IBPaid : même traitement que les notifications de paiement existantes (route /paiements/notchpay
+  // de chaque produit) ; le corps brut signé reste intact, seul l'objet lu par la route est mis au format attendu.
+  app.post('/api/public/paiements/ibpaid', (req, _res, next) => {
+    req.body = normaliserEvenementIbpaid(req.body);
+    req.url = '/api/public/paiements/notchpay';
+    next();
+  });
   app.use('/api/public', rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: 'draft-8', legacyHeaders: false }), publicRouter(db));
 
   // API plateforme (IBTech Console → produit), authentifiée par clé

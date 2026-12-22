@@ -15,6 +15,10 @@ const env = z
     IBKEYS_ADMIN_CLIENT_SECRET: z.string().optional(),
     NOTCHPAY_PUBLIC_KEY: z.string().optional(),
     NOTCHPAY_WEBHOOK_SECRET: z.string().optional(),
+    /** Paiement mobile par IBPaid, la passerelle d'IBTech (prioritaire sur NotchPay) : clé sk_live_… ou sk_test_…, secret whsec_… du webhook. */
+    IBPAID_API_KEY: z.string().optional(),
+    IBPAID_WEBHOOK_SECRET: z.string().optional(),
+    IBPAID_URL: z.url().default('https://paid.ibtech.click'),
     /** IBTech Console : adresse (liens « S'abonner », tarifs) et clé de l'API plateforme (≥ 32 caractères, propre au produit). */
     CONSOLE_URL: z.url().default('https://console.ibtech.click'),
     CONSOLE_CLE: z.string().min(32).optional(),
