@@ -13,6 +13,7 @@ import { Logo } from '../components/ui';
 import { Embleme, NomStructure } from '../components/Structure';
 import { Onboarding } from '../pages/Onboarding';
 import { AlerteAssistance, PastilleAssistance } from '../components/Assistance';
+import { SignatureIBTech } from '../components/Signature';
 import * as extensions from '../custom';
 import { customNav } from '../custom';
 
@@ -235,7 +236,7 @@ export function AppShell() {
   document.title = `${org.nom} · ${spec.name}`;
   // Un produit peut fournir sa propre coquille (en-tête, menu) : elle reçoit le contenu de la page
   const Coquille = (extensions as { Coquille?: ComponentType<{ children: ReactNode }> }).Coquille;
-  if (Coquille) return <Coquille><BandeauAbonnement /><Outlet /></Coquille>;
+  if (Coquille) return <Coquille><BandeauAbonnement /><Outlet /><SignatureIBTech className="mt-10" /></Coquille>;
   const haut = spec.ui?.navigation === 'topbar';
   const rail = spec.ui?.navigation === 'rail';
   return (
@@ -259,6 +260,7 @@ export function AppShell() {
       <main key={location.pathname} className={`mx-auto w-full px-4 py-6 md:px-8 ${haut ? 'max-w-[1400px] md:py-8' : 'max-w-6xl md:py-10'}`}>
         <BandeauAbonnement />
         <Outlet />
+        <SignatureIBTech className="mt-10" />
       </main>
       <AlerteAssistance />
     </div>

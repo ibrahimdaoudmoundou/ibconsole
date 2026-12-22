@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createBrowserRouter, RouterProvider } from 'react-router';
+import { createBrowserRouter, Outlet, RouterProvider } from 'react-router';
 import './styles.css';
 import './lib/i18n';
 import { aUneSession, startAuth } from './lib/auth';
@@ -18,6 +18,7 @@ import { NotFound } from './pages/NotFound';
 import { customRoutes } from './custom';
 import { portailRoutes } from './custom/portail';
 import { publicRoutes } from './custom/public';
+import { SignatureIBTech } from './components/Signature';
 import { PortailShell } from './layout/PortailShell';
 import { Accueil, DemandePage, DocsPage, TarifsPage, VitrineShell } from './vitrine/Vitrine';
 import { useSession } from './lib/session';
@@ -72,7 +73,8 @@ const retourIbkeys = /[#&?](state|code|error)=/.test(window.location.hash + wind
 const vitrineALaRacine = chemin === '/' && !aUneSession() && !new URLSearchParams(window.location.search).has('connexion') && !retourIbkeys;
 
 const routeurVitrine = () => createBrowserRouter([
-  ...publicRoutes,
+  // Pages publiques propres au produit (/p/…) : signature IBTech en bas
+  { element: <><Outlet /><SignatureIBTech /></>, children: publicRoutes },
   {
     element: <VitrineShell />,
     children: [

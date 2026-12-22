@@ -1,3 +1,4 @@
+import { SignatureIBTech } from '../components/Signature';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, setCurrentOrg, type Organisation } from '../lib/api';
@@ -33,7 +34,7 @@ export function Onboarding() {
   }
 
   return (
-    <div className="grid min-h-dvh place-items-center bg-mist p-4">
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-mist p-4">
       <div className="card w-full max-w-md p-8">
         <div className="mb-6"><Logo /></div>
         {me.canCreateOrganisation ? (
@@ -67,6 +68,7 @@ export function Onboarding() {
           </div>
         )}
       </div>
+      <SignatureIBTech />
     </div>
   );
 }

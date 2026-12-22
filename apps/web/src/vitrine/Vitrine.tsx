@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useParams, useSearchParams } from 'react-router';
 import { ArrowRight, Check, ChevronDown, Menu, X } from 'lucide-react';
 import { spec } from '@ibconsole/shared';
+import { SignatureIBTech } from '../components/Signature';
 import { Logo } from '../components/ui';
 import { Icon } from '../lib/icons';
 import * as contenu from '../custom/vitrine';
@@ -84,6 +85,7 @@ export function VitrineShell() {
             <a href="https://ibtech.click" className="block text-ink-soft hover:text-navy-950">ibtech.click</a>
           </div>
         </div>
+        <SignatureIBTech className="mt-8 border-t border-line pb-0" />
       </footer>
     </div>
   );

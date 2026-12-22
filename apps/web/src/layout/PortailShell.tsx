@@ -1,4 +1,5 @@
 /** Interface de l'espace externe : barre simple, pas de menu métier. */
+import { SignatureIBTech } from '../components/Signature';
 import { Outlet, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { LogOut } from 'lucide-react';
@@ -39,6 +40,7 @@ export function PortailShell() {
       <main key={location.pathname} className="mx-auto w-full max-w-3xl px-4 py-6">
         <Outlet />
       </main>
+      <SignatureIBTech />
     </div>
   );
 }
