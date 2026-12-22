@@ -48,7 +48,10 @@ jobs:
       - name: SBOM CycloneDX
         run: npx --yes @cyclonedx/cdxgen@11 -t js -o sbom.cdx.json .
       - uses: actions/upload-artifact@v4
-        with: { name: sbom-${{ github.sha }}, path: sbom.cdx.json, retention-days: 400 }
+        with:
+          name: sbom-${{ github.sha }}
+          path: sbom.cdx.json
+          retention-days: 90
 
   sast:
     name: Analyse statique du code (Semgrep)
