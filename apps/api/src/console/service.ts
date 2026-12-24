@@ -26,7 +26,7 @@ export async function orgIbtech(db: Exec) {
   return c ?? (await db.select().from(organisations).where(eq(organisations.slug, reglages.CONSOLE_ORG)))[0]!;
 }
 
-/** Catalogue initial (11 produits, 3 formules chacun) : ajoute ce qui manque, ne modifie jamais l'existant. */
+/** Catalogue initial (12 produits, 3 formules chacun) : ajoute ce qui manque, ne modifie jamais l'existant. */
 export async function assurerCatalogue(db: Exec, orgId: string) {
   let ajoutes = 0;
   for (const p of CATALOGUE_DEFAUT) {

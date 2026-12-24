@@ -91,11 +91,11 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
   afterAll(async () => { await pool?.end(); });
   beforeEach(() => { produitEnPanne = false; });
 
-  it('publie le catalogue (11 produits, 3 formules) et ouvre CORS aux vitrines', async () => {
+  it('publie le catalogue (12 produits, 3 formules) et ouvre CORS aux vitrines', async () => {
     const r = await request(app).get('/api/public/catalogue').set('Origin', 'https://hotel.ibtech.click');
     expect(r.status).toBe(200);
     expect(r.headers['access-control-allow-origin']).toBe('https://hotel.ibtech.click');
-    expect(r.body).toHaveLength(11);
+    expect(r.body).toHaveLength(12);
     const school = (await request(app).get('/api/public/catalogue/ibschool')).body;
     expect(school.formules.map((f: { code: string }) => f.code)).toEqual(['ESSENTIEL', 'PRO', 'ENTREPRISE']);
     expect(school).toMatchObject({ licence: 1_500_000, essaiJours: 30 });
@@ -132,7 +132,7 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
     const moi = (await request(app).get('/api/compte').set(h('paul'))).body;
     expect(moi.clients).toHaveLength(1);
     expect(moi.abonnements[0]).toMatchObject({ produit: 'IBSchool', formule: 'Pro', statut: 'ESSAI' });
-    expect(moi.catalogue).toHaveLength(11);
+    expect(moi.catalogue).toHaveLength(12);
     expect((await request(app).get('/api/compte').set(h('eve'))).body.abonnements).toHaveLength(0);
     expect((await request(app).post(`/api/compte/abonnements/${ids.ab}/renouveler`).set(h('eve')).send({ cycle: 'MENSUEL' })).status).toBe(404);
   });

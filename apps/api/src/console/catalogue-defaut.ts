@@ -373,5 +373,39 @@ export const CATALOGUE_DEFAUT = [
         "utilisateursMax": null
       }
     ]
+  },
+  {
+    "code": "ibpressing",
+    "nom": "IBPressing",
+    "secteur": "Pressings et blanchisseries",
+    "accroche": "Commandes, suivi pièce par pièce, caisse, équipe, WhatsApp et site du pressing.",
+    "adresse": "https://massco.ibtech.click",
+    "apiUrl": "https://pressing-demo.onrender.com",
+    "ordre": 12,
+    "prixLicence": 800000,
+    "maintenanceAnnuelle": 160000,
+    "formules": [
+      {
+        "code": "ESSENTIEL",
+        "nom": "Essentiel",
+        "prixMensuel": 10000,
+        "prixAnnuel": 100000,
+        "utilisateursMax": 3
+      },
+      {
+        "code": "PRO",
+        "nom": "Pro",
+        "prixMensuel": 20000,
+        "prixAnnuel": 200000,
+        "utilisateursMax": 10
+      },
+      {
+        "code": "ENTREPRISE",
+        "nom": "Entreprise",
+        "prixMensuel": 40000,
+        "prixAnnuel": 400000,
+        "utilisateursMax": null
+      }
+    ]
   }
 ] as const;
