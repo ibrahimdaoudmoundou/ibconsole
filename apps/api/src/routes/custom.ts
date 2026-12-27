@@ -18,6 +18,7 @@ import { randomBytes } from 'node:crypto';
 import { Router, type Request } from 'express';
 import { and, asc, eq, gte, inArray, lte, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { listerDemandes, refuserDemande, validerDemande } from '../console/essais.js';
 import type { Db } from '../db/client.js';
 import { journal } from '../db/core.js';
 import { tAbonnement, tClient, tCommunication, tDemande, tFacture, tFormule, tLicence, tPaiement, tProduit, tTicket } from '../db/schema.js';
@@ -43,6 +44,22 @@ export function customRouter(db: Db) {
   const r = Router();
   r.use('/cs/identites', identitesRouter(db));
   r.use(equipeRouter(db));
+
+  // Essais gratuits : validation par l'équipe IBTech (aucune création avant)
+  r.get('/cs/essais', async (req, res) => {
+    exiger(req, VENTES);
+    const statut = z.enum(['EN_ATTENTE', 'VALIDEE', 'REFUSEE']).optional().parse(req.query.statut || undefined);
+    res.json(await listerDemandes(db, req.org!.id, statut));
+  });
+  r.post('/cs/essais/:id/valider', async (req, res) => {
+    exiger(req, VENTES);
+    res.json(await validerDemande(db, req.org!.id, uuid(req.params.id), { id: req.user!.id, nom: req.user!.name || req.user!.email || 'IBTech' }));
+  });
+  r.post('/cs/essais/:id/refuser', async (req, res) => {
+    exiger(req, VENTES);
+    const { motif } = z.object({ motif: z.string().trim().min(3).max(1000) }).parse(req.body);
+    res.json(await refuserDemande(db, req.org!.id, uuid(req.params.id), motif, { id: req.user!.id, nom: req.user!.name || req.user!.email || 'IBTech' }));
+  });
 
   r.get('/cs/tableau', async (req, res) => {
     const orgId = req.org!.id;
