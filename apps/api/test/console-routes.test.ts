@@ -160,7 +160,7 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
     expect(v2.status, JSON.stringify(v2.body)).toBe(200);
     expect(v2.body.nouveauCompte).toBe(true);
     expect(ibkeysActions).toEqual(expect.arrayContaining(['creer:awa@clinique-lac.cm', 'mdp:u-awa:ibsante:2fa']));
-    expect(envois.find((e) => e.objet === 'Votre essai d’IBSanté est validé')?.corps).toContain('https://sante.ibtech.click/?connexion=1&structure=clinique-du-lac');
+    expect(envois.find((e) => e.objet === 'Votre essai d’IBSanté est validé')?.corps).toContain('https://clinique-du-lac.sante.ibtech.click/gestion');
     expect(envois.find((e) => e.objet === 'Votre essai d’IBSanté est validé')?.corps).toContain('https://ibauth.ibtech.click');
 
     // Refus motivé : la personne est prévenue, l'adresse redevient libre
