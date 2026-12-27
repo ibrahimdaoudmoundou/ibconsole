@@ -379,7 +379,7 @@ export const CATALOGUE_DEFAUT = [
     "nom": "IBPressing",
     "secteur": "Pressings et blanchisseries",
     "accroche": "Commandes, suivi pièce par pièce, caisse, équipe, WhatsApp et site du pressing.",
-    "adresse": "https://massco.ibtech.click",
+    "adresse": "https://pressing.ibtech.click",
     "apiUrl": "https://pressing-demo.onrender.com",
     "ordre": 12,
     "prixLicence": 800000,
