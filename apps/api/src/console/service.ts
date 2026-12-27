@@ -123,7 +123,7 @@ export async function demarrerEssai(db: Db, user: { id: string; email: string; n
     }
     if (client) {
       const [essai] = await tx.select({ id: tAbonnement.id }).from(tAbonnement).where(and(eq(tAbonnement.clientId, client.id), eq(tAbonnement.produitId, produit.id), eq(tAbonnement.statut, 'ESSAI')));
-      if (essai) throw new HttpError(409, `Vous avez déjà un essai de ${produit.nom} en cours`);
+      if (essai) throw new HttpError(409, `Vous avez déjà un essai d’${produit.nom} en cours`);
     } else {
       client = (await tx.insert(tClient).values({ organisationId: org.id, createdBy: user.id, nom: d.client?.nom?.trim() || d.etablissement, type: d.client?.type ?? null, contact: user.name || null, telephone: d.telephone, email: user.email.toLowerCase(), ville: d.ville ?? null, niu: d.client?.niu ?? null, source: 'ESSAI', proprietaireId: user.id }).returning())[0]!;
     }
@@ -146,7 +146,7 @@ export async function demarrerEssai(db: Db, user: { id: string; email: string; n
   });
   await db.update(tAbonnement).set({ synchroLe: new Date().toISOString(), synchroErreur: null }).where(eq(tAbonnement.id, abonnementId));
   if (options.bienvenue !== false) await messageAuto(db, org.id, 'BIENVENUE', c.client, c.produit.id, `Bienvenue sur ${produit.nom}`,
-    `Bonjour ${user.name || ''},\n\nVotre essai gratuit de ${produit.nom} pour « ${c.ab.etablissement} » est ouvert jusqu'au ${dateFr(c.ab.fin)}.\n\nAccès : ${produit.adresse}\nVotre espace client IBTech : ${reglages.CONSOLE_PUBLIC_URL}/compte\n\nÀ votre écoute,\nL'équipe IBTech`);
+    `Bonjour ${user.name || ''},\n\nVotre essai gratuit d’${produit.nom} pour « ${c.ab.etablissement} » est ouvert jusqu'au ${dateFr(c.ab.fin)}.\n\nAccès : ${produit.adresse}\nVotre espace client IBTech : ${reglages.CONSOLE_PUBLIC_URL}/compte\n\nÀ votre écoute,\nL'équipe IBTech`);
   return { abonnement: c.ab, produit: { code: produit.code, nom: produit.nom, adresse: produit.adresse }, clientId: client.id };
 }
 

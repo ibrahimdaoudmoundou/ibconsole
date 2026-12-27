@@ -21,7 +21,7 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
   let app: import('express').Express;
   let pg2: pg.Pool;
   const appels: Appel[] = [];
-  const envois: { canal: string; destinataires: unknown[]; objet: string }[] = [];
+  const envois: { canal: string; destinataires: unknown[]; objet: string; corps?: string }[] = [];
   let produitEnPanne = false;
   let statutOperateur: 'EN_ATTENTE' | 'REUSSI' = 'EN_ATTENTE';
   let derniereReference = '';
@@ -68,7 +68,7 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
       async modifierMembre(_p, slug, id, m) { const x = membres[slug]!.find((y) => y.id === id)!; Object.assign(x, m); return x; },
     });
     const { definirExpediteur } = await import('../src/console/messages.js');
-    definirExpediteur(async (e) => { envois.push({ canal: e.canal, destinataires: e.destinataires, objet: e.objet }); return e.canal === 'EMAIL' ? { envoyes: e.destinataires.filter((d) => d.email).length, echecs: e.destinataires.filter((d) => !d.email).length, liens: [] } : { envoyes: 0, echecs: 0, liens: e.destinataires.map((d) => ({ nom: String(d.nom), lien: `https://wa.me/237${String(d.telephone).replace(/\D/g, '').slice(-9)}` })) }; });
+    definirExpediteur(async (e) => { envois.push({ canal: e.canal, destinataires: e.destinataires, objet: e.objet, corps: e.corps }); return e.canal === 'EMAIL' ? { envoyes: e.destinataires.filter((d) => d.email).length, echecs: e.destinataires.filter((d) => !d.email).length, liens: [] } : { envoyes: 0, echecs: 0, liens: e.destinataires.map((d) => ({ nom: String(d.nom), lien: `https://wa.me/237${String(d.telephone).replace(/\D/g, '').slice(-9)}` })) }; });
     const { configurerFournisseur } = await import('../src/payments/index.js');
     configurerFournisseur({ nom: 'test', async demander(d) { derniereReference = d.reference; return { referenceExterne: `ext-${d.reference}`, statut: 'EN_ATTENTE' }; }, async statut() { return { statut: statutOperateur, montant: 1_000_000 }; }, signatureValide: () => true });
     const { definirIbkeys } = await import('../src/console/identites.js');
@@ -84,7 +84,7 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
       async deconnecter(u) { ibkeysActions.push(`logout:${u}`); },
       async motDePasseProvisoire() { return 'Provisoire42'; },
       async creerCompte(c) { ibkeysActions.push(`creer:${c.email}`); return { id: `u-${c.email.split('@')[0]}`, identifiant: c.email, email: c.email, nom: c.prenom ?? c.email, actif: true, emailVerifie: false, creeLe: null, lien: 'l' }; },
-      async envoyerDefinitionMotDePasse(u, r) { ibkeysActions.push(`mdp:${u}:${r.clientId}`); },
+      async envoyerDefinitionMotDePasse(u, r) { ibkeysActions.push(`mdp:${u}:${r.clientId}${r.doubleAuth ? ":2fa" : ""}`); },
       async evenements() { return [{ date: '2026-12-14T09:00:00Z', type: 'LOGIN', application: 'ibschool', compte: 'paul', ip: '1.2.3.4', erreur: null }]; },
     });
     const { createApp } = await import('../src/app.js');
@@ -146,8 +146,8 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
     expect(v.body).toMatchObject({ statut: 'VALIDEE', adresse: 'https://college-bonamoussadi.school.ibtech.click', nouveauCompte: false });
     const creer = appels.filter((x) => x.m === 'creer').at(-1)!;
     expect(creer.corps).toMatchObject({ slug: 'college-bonamoussadi', responsable: { userId: 'u-paul', email: users.paul!.email }, abonnement: { statut: 'ESSAI', formule: 'PRO', utilisateursMax: 15 } });
-    expect(ibkeysActions).toContain('mdp:u-paul:ibconsole'); // e-mail non vérifié : lien pour définir le mot de passe
-    expect(envois.some((e) => e.objet === 'Votre essai de IBSchool est validé')).toBe(true);
+    expect(ibkeysActions).toContain('mdp:u-paul:ibschool:2fa'); // e-mail non vérifié : lien pour définir le mot de passe
+    expect(envois.some((e) => e.objet === 'Votre essai d’IBSchool est validé')).toBe(true);
     expect((await request(app).post(`/api/cs/essais/${id}/valider`).set(h('ibrahim', true))).status).toBe(409); // une seule fois
     ids.ab = v.body.abonnementId;
     ids.client = v.body.clientId;
@@ -159,7 +159,9 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
     const v2 = await request(app).post(`/api/cs/essais/${id2}/valider`).set(h('ibrahim', true));
     expect(v2.status, JSON.stringify(v2.body)).toBe(200);
     expect(v2.body.nouveauCompte).toBe(true);
-    expect(ibkeysActions).toEqual(expect.arrayContaining(['creer:awa@clinique-lac.cm', 'mdp:u-awa:ibconsole']));
+    expect(ibkeysActions).toEqual(expect.arrayContaining(['creer:awa@clinique-lac.cm', 'mdp:u-awa:ibsante:2fa']));
+    expect(envois.find((e) => e.objet === 'Votre essai d’IBSanté est validé')?.corps).toContain('https://sante.ibtech.click/?connexion=1&structure=clinique-du-lac');
+    expect(envois.find((e) => e.objet === 'Votre essai d’IBSanté est validé')?.corps).toContain('https://ibauth.ibtech.click');
 
     // Refus motivé : la personne est prévenue, l'adresse redevient libre
     const r3 = await request(app).post('/api/public/essais').send({ ...corps, etablissement: 'Faux', slug: 'faux-college', nom: 'Robot Humain', email: 'robot@x.cm' });

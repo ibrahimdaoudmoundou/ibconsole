@@ -35,6 +35,13 @@ export function adresseStructure(adresseProduit: string | null, slug: string) {
   return `${u.protocol}//${slug}.${u.host}`;
 }
 
+/** Entrée de l'espace de gestion d'une structure : connexion IBKeys sur l'application, structure présélectionnée. */
+export function lienGestion(adresseProduit: string | null, slug: string) {
+  if (!adresseProduit) return null;
+  const u = new URL(adresseProduit);
+  return `${u.protocol}//${u.host}/?connexion=1&structure=${encodeURIComponent(slug)}`;
+}
+
 export function controlerSlug(slug: string) {
   if (!SLUG.test(slug) || slug.length < 3) return 'Adresse : 3 à 63 caractères, minuscules, chiffres et tirets (sans tiret au début ni à la fin)';
   if (RESERVES.has(slug) || slug.startsWith('xn--')) return 'Cette adresse est réservée : choisissez-en une autre';
@@ -85,8 +92,8 @@ export async function deposerDemande(db: Db, d: NouvelleDemande) {
     objet: `Essai à valider : ${d.etablissement} (${produit.nom})`,
     corps: `Nouvelle demande d'essai ${numero}\n\nApplication : ${produit.nom} (${d.formule})\nStructure : ${d.etablissement}${d.ville ? ` — ${d.ville}` : ''}\nAdresse demandée : ${adresse}\nContact : ${d.nom} — ${email} — ${d.telephone}\n${d.message ? `\nMessage : ${d.message}\n` : ''}\nÀ valider ou refuser : ${reglages.CONSOLE_PUBLIC_URL}/essais` }).catch(() => undefined);
   await envoyerMessage({ canal: 'EMAIL', destinataires: [{ nom: d.nom, email, telephone: d.telephone }],
-    objet: `Votre demande d'essai de ${produit.nom} est bien reçue`,
-    corps: `Bonjour ${d.nom},\n\nNous avons bien reçu votre demande d'essai gratuit de ${produit.nom} pour « ${d.etablissement} » (${numero}).\nL'équipe IBTech l'examine et vous répond rapidement, en général sous 24 heures ouvrées.\n\nSi elle est acceptée, vous recevrez :\n- un e-mail d'IBKeys pour définir votre mot de passe ;\n- l'adresse de votre vitrine et de votre espace de gestion : ${adresse}\n\nÀ votre écoute,\nL'équipe IBTech\ncontact@ibtech.click · +237 682 27 87 93` }).catch(() => undefined);
+    objet: `Votre demande d'essai d’${produit.nom} est bien reçue`,
+    corps: `Bonjour ${d.nom},\n\nNous avons bien reçu votre demande d'essai gratuit d’${produit.nom} pour « ${d.etablissement} » (${numero}).\nL'équipe IBTech l'examine et vous répond rapidement, en général sous 24 heures ouvrées.\n\nSi elle est acceptée, vous recevrez :\n- un e-mail d'IBKeys pour définir votre mot de passe ;\n- l'adresse de votre vitrine et de votre espace de gestion : ${adresse}\n\nÀ votre écoute,\nL'équipe IBTech\ncontact@ibtech.click · +237 682 27 87 93` }).catch(() => undefined);
   return { numero: dem!.numero, adresse };
 }
 
@@ -113,16 +120,19 @@ export async function validerDemande(db: Db, orgId: string, id: string, qui: { i
     const essai = await demarrerEssai(db, { id: compte.id, email: d.email, name: d.nom },
       { produit: d.produit, formule: d.formule as 'PRO', etablissement: d.etablissement, slug: d.slug, ville: d.ville, telephone: d.telephone,
         client: { nom: d.etablissement, type: d.typeStructure ?? null } }, { bienvenue: false });
-    if (nouveau || !compte.emailVerifie) {
-      await api.envoyerDefinitionMotDePasse(compte.id, { clientId: reglages.IBKEYS_CLIENT_CONSOLE, url: `${reglages.CONSOLE_PUBLIC_URL}/compte` });
-    }
     const adresse = adresseStructure(essai.produit.adresse, d.slug);
+    const gestion = lienGestion(essai.produit.adresse, d.slug) ?? `${reglages.CONSOLE_PUBLIC_URL}/compte`;
+    if (nouveau || !compte.emailVerifie) {
+      // Après le mot de passe, IBKeys ramène la personne dans son espace de gestion (repli : espace client de la Console)
+      await api.envoyerDefinitionMotDePasse(compte.id, { clientId: d.produit, url: gestion, doubleAuth: true })
+        .catch(() => api.envoyerDefinitionMotDePasse(compte!.id, { clientId: reglages.IBKEYS_CLIENT_CONSOLE, url: `${reglages.CONSOLE_PUBLIC_URL}/compte`, doubleAuth: true }));
+    }
     const org = await orgIbtech(db);
     const [client] = await db.select().from(tClient).where(eq(tClient.id, essai.clientId));
-    await messageAuto(db, org.id, 'BIENVENUE', client!, null, `Votre essai de ${essai.produit.nom} est validé`,
-      `Bonjour ${d.nom},\n\nBonne nouvelle : votre essai gratuit de ${essai.produit.nom} pour « ${d.etablissement} » est validé, jusqu'au ${dateFr(essai.abonnement.fin)}.\n\n` +
-      `Votre vitrine publique (à partager à vos clients) : ${adresse}\nVotre espace de gestion : ${adresse}/espace\n\n` +
-      (nouveau || !compte.emailVerifie ? `Vous allez recevoir un e-mail d'IBKeys (« IBKeys · IBTech ») pour vérifier votre adresse et définir votre mot de passe. Le lien est valable 72 heures.\n\n` : `Connectez-vous avec votre compte IBKeys habituel (${d.email}).\n\n`) +
+    await messageAuto(db, org.id, 'BIENVENUE', client!, null, `Votre essai d’${essai.produit.nom} est validé`,
+      `Bonjour ${d.nom},\n\nBonne nouvelle : votre essai gratuit d’${essai.produit.nom} pour « ${d.etablissement} » est validé, jusqu'au ${dateFr(essai.abonnement.fin)}.\n\n` +
+      `Votre vitrine publique (à partager à vos clients) : ${adresse}\nVotre espace de gestion : ${gestion}\n\n` +
+      (nouveau || !compte.emailVerifie ? `Vous allez recevoir un e-mail d'IBKeys (« IBKeys · IBTech ») intitulé « Activez votre compte IBTech ». Le lien est valable 72 heures. En l'ouvrant :\n1. vous confirmez votre adresse e-mail ;\n2. vous choisissez votre mot de passe ;\n3. vous activez la double authentification avec IBAuth : installez IBAuth sur votre téléphone (https://ibauth.ibtech.click), scannez le QR code affiché et saisissez le code à 6 chiffres.\nEnsuite, à chaque connexion : votre e-mail, votre mot de passe, puis le code affiché par IBAuth.\n\n` : `Connectez-vous avec votre compte IBKeys habituel (${d.email}) et le code de votre application IBAuth.\n\n`) +
       `Dans votre espace, la page « Ma vitrine » vous permet de personnaliser votre site : logo, couleurs, textes, photos.\n\nÀ votre écoute,\nL'équipe IBTech\ncontact@ibtech.click · +237 682 27 87 93`);
     await db.update(demandesEssai).set({ statut: 'VALIDEE', traitePar: qui.nom, traiteLe: new Date().toISOString(), compteIbkeys: compte.id, abonnementId: essai.abonnement.id, erreur: null }).where(eq(demandesEssai.id, d.id));
     await db.insert(journal).values({ organisationId: orgId, userId: qui.id, action: 'UPDATE', entite: 'DemandeEssai', entiteId: d.id, details: { decision: 'VALIDEE', slug: d.slug, produit: d.produit, nouveauCompte: nouveau } });

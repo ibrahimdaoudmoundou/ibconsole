@@ -29,7 +29,7 @@ async function emailResend(dest: Destinataire, objet: string, corps: string) {
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${reglages.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: reglages.EMAIL_EXPEDITEUR, to: [dest.email], subject: objet, text: corps, html: html(objet, corps) }),
+    body: JSON.stringify({ from: reglages.EMAIL_EXPEDITEUR, to: [dest.email], reply_to: reglages.EMAIL_EQUIPE, subject: objet, text: corps, html: html(objet, corps) }),
     signal: AbortSignal.timeout(15_000),
   }).catch(() => null);
   return !!r?.ok;
