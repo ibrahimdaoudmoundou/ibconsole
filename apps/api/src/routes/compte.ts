@@ -1,7 +1,7 @@
 /**
  * IBTech Console — espace client (compte IBKeys connecté, hors structure IBTech), monté sous /api :
  *   GET  /compte                                   mes entreprises, abonnements, factures, licences, tickets
- *   POST /compte/essai                             essai gratuit (création de l'établissement dans le produit)
+ *   POST /compte/essai                             demande d'essai gratuit (validée par l'équipe IBTech avant création)
  *   POST /compte/abonnements/:id/renouveler        facture de renouvellement (formule et périodicité au choix)
  *   POST /compte/factures/:id/payer                paiement MTN MoMo / Orange Money
  *   GET  /compte/paiements/:id                     suivi du paiement (relu chez l'opérateur)
@@ -16,7 +16,8 @@ import type { Db } from '../db/client.js';
 import { tAbonnement, tClient, tFacture, tFormule, tLicence, tPaiement, tProduit, tTicket, ticketMessages } from '../db/schema.js';
 import { HttpError } from '../lib/http.js';
 import { nextNumber } from '../lib/numbering.js';
-import { cataloguePublic, assurerCatalogue, demarrerEssai, facturerRenouvellement, orgIbtech } from '../console/service.js';
+import { cataloguePublic, assurerCatalogue, facturerRenouvellement, orgIbtech } from '../console/service.js';
+import { deposerDemande } from '../console/essais.js';
 import { payerFacture, verifierPaiement } from '../console/paiements.js';
 import { facturePdf } from '../console/facture-pdf.js';
 
@@ -65,8 +66,10 @@ export function compteRouter(db: Db) {
       telephone: z.string().trim().min(8).max(32),
       client: z.object({ nom: z.string().trim().max(160).nullish(), type: z.enum(['ENTREPRISE', 'ADMINISTRATION', 'ONG', 'EGLISE', 'ECOLE', 'CLINIQUE', 'PARTICULIER', 'AUTRE']).nullish(), niu: z.string().trim().max(40).nullish() }).nullish(),
     }).parse(req.body);
-    const out = await demarrerEssai(db, { id: req.user!.id, email: req.user!.email, name: req.user!.name }, b);
-    res.status(201).json(out);
+    // Comme sur la vitrine : la demande est examinée par l'équipe IBTech avant toute création
+    if (!req.user!.email) throw new HttpError(400, 'Votre compte IBKeys doit avoir une adresse e-mail');
+    res.status(201).json(await deposerDemande(db, { produit: b.produit, formule: b.formule, etablissement: b.etablissement, slug: b.slug, typeStructure: b.client?.type ?? null,
+      ville: b.ville ?? null, nom: req.user!.name || b.client?.nom || b.etablissement, email: req.user!.email, telephone: b.telephone, ip: req.ip ?? null }));
   });
 
   r.post('/compte/abonnements/:id/renouveler', async (req, res) => {

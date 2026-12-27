@@ -12,6 +12,7 @@ import { FicheClient } from '../console/FicheClient';
 import { AccesEtablissement, Application, Applications, CompteIbkeys } from '../console/Identites';
 import { EspaceClient, Essai } from '../console/EspaceClient';
 import { Assistance } from '../console/Assistance';
+import { DemandesEssai } from '../console/DemandesEssai';
 import { Coquille as CoquilleConsole } from '../console/Coquille';
 import { NouvelAbonnement, PanneauAbonnement, PanneauClient, PanneauCommunication, PanneauDemande, PanneauFacture, PanneauLicence } from '../console/Gestes';
 
@@ -23,6 +24,7 @@ export const customRoutes: RouteObject[] = [
   { path: 'clients/:id', element: <FicheClient /> },
   { path: 'acces/:id', element: <AccesEtablissement /> },
   { path: 'abonnements/nouveau', element: <NouvelAbonnement /> },
+  { path: 'essais', element: <DemandesEssai /> },
   { path: 'assistance', element: <Assistance /> },
   { path: 'assistance/:id', element: <Assistance /> },
   { path: 'identites', element: <Applications /> },
@@ -33,6 +35,7 @@ export const customRoutes: RouteObject[] = [
 ];
 
 export const customNav: NavItem[] = [
+  { module: 'commercial', to: '/essais', label: 'Demandes d\'essai', labelEn: 'Trial requests', roles: ['DIRECTION', 'COMMERCIAL'] },
   { module: 'ventes', to: '/abonnements/nouveau', label: 'Nouvel abonnement', labelEn: 'New subscription', roles: ['DIRECTION', 'COMMERCIAL'] },
   { module: 'identites', to: '/identites', label: 'Applications IBKeys', labelEn: 'IBKeys applications', roles: ['DIRECTION', 'SUPPORT'] },
 ];

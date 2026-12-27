@@ -67,6 +67,9 @@ const root = createRoot(document.getElementById('root')!);
 // La racine l'affiche aux visiteurs qui ne se sont jamais connectés sur cet appareil ;
 // « Se connecter » (/?connexion=1) et le retour d'IBKeys (#state=…) ouvrent l'application.
 const chemin = window.location.pathname;
+// L'essai passe toujours par la demande validée par IBTech (liens des vitrines et des applications : /essai?produit=…)
+const versEssai = chemin === '/essai';
+if (versEssai) window.location.replace(`/p/essai${window.location.search}`);
 const PAGES_VITRINE = ['/decouvrir', '/tarifs', '/docs', '/demande'];
 const pageVitrine = PAGES_VITRINE.some((p) => chemin === p || chemin.startsWith(`${p}/`));
 const retourIbkeys = /[#&?](state|code|error)=/.test(window.location.hash + window.location.search);
@@ -89,7 +92,9 @@ const routeurVitrine = () => createBrowserRouter([
   },
 ]);
 
-if (chemin.startsWith('/p/') || pageVitrine || vitrineALaRacine) {
+if (versEssai) {
+  root.render(<Splash />);
+} else if (chemin.startsWith('/p/') || pageVitrine || vitrineALaRacine) {
   root.render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>

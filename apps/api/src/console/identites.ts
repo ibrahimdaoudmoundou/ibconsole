@@ -26,6 +26,10 @@ export interface ApiIbkeys {
   reinitialiserDoubleAuth(userId: string): Promise<number>;
   deconnecter(userId: string): Promise<void>;
   motDePasseProvisoire(userId: string): Promise<string>;
+  /** Crée un compte (identifiant = e-mail), sans mot de passe : la personne le définit via l'e-mail d'IBKeys. */
+  creerCompte(c: { email: string; prenom?: string | null; nom?: string | null }): Promise<Compte>;
+  /** Envoie l'e-mail IBKeys « vérifier l'adresse et définir le mot de passe » (lien valable `duree` secondes). */
+  envoyerDefinitionMotDePasse(userId: string, retour: { clientId: string; url: string }, duree?: number): Promise<void>;
   evenements(filtre: { clientId?: string; userId?: string; type?: 'LOGIN' | 'LOGIN_ERROR'; max?: number }): Promise<{ date: string; type: string; application: string | null; compte: string | null; ip: string | null; erreur: string | null }[]>;
 }
 
@@ -132,6 +136,20 @@ export function apiIbkeys(opts: { issuer: string; clientId: string; secret: stri
       const mdp = motDePasseProvisoire();
       await appel(`/users/${encodeURIComponent(userId)}/reset-password`, { method: 'PUT', body: JSON.stringify({ type: 'password', value: mdp, temporary: true }) });
       return mdp;
+    },
+    async creerCompte({ email, prenom, nom }) {
+      const mail = email.trim().toLowerCase();
+      const r = await f(`${base}/users`, { method: 'POST', headers: { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(90_000),
+        body: JSON.stringify({ username: mail, email: mail, firstName: prenom ?? undefined, lastName: nom ?? undefined, enabled: true, emailVerified: false, requiredActions: ['VERIFY_EMAIL', 'UPDATE_PASSWORD'] }) });
+      if (r.status === 403) throw new HttpError(502, 'IBKeys refuse la création de compte au compte de service de la console (rôle manage-users)');
+      if (r.status !== 201 && r.status !== 409) throw new HttpError(502, `IBKeys : création du compte impossible (${r.status})`);
+      const c = await this.compteParEmail(mail);
+      if (!c) throw new HttpError(502, 'IBKeys : compte créé mais introuvable');
+      return c;
+    },
+    async envoyerDefinitionMotDePasse(userId, retour, duree = 72 * 3600) {
+      const q = new URLSearchParams({ client_id: retour.clientId, redirect_uri: retour.url, lifespan: String(duree) });
+      await appel(`/users/${encodeURIComponent(userId)}/execute-actions-email?${q}`, { method: 'PUT', body: JSON.stringify(['VERIFY_EMAIL', 'UPDATE_PASSWORD']) });
     },
     async evenements({ clientId, userId, type, max = 50 }) {
       const q = new URLSearchParams({ max: String(Math.min(max, 200)) });

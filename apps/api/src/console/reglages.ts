@@ -18,6 +18,10 @@ const env = z.object({
   JITSI_URL: z.url().optional(),
   /** Assistance à distance (MeshCentral) : lien d'invitation d'un groupe d'appareils. Sans lien, le bouton reste masqué. */
   MESHCENTRAL_INVITATION_URL: z.url().optional(),
+  /** Adresse qui reçoit les nouvelles demandes d'essai à valider. */
+  EMAIL_EQUIPE: z.email().default('contact@ibtech.click'),
+  /** Client IBKeys de la console : retour après « définir le mot de passe ». */
+  IBKEYS_CLIENT_CONSOLE: z.string().default('ibconsole'),
   /** Durée de l'essai gratuit (jours). */
   ESSAI_JOURS: z.coerce.number().int().min(1).max(90).default(30),
 }).parse(process.env);

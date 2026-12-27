@@ -83,6 +83,8 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
       async reinitialiserDoubleAuth(u) { ibkeysActions.push(`2fa:${u}`); return 1; },
       async deconnecter(u) { ibkeysActions.push(`logout:${u}`); },
       async motDePasseProvisoire() { return 'Provisoire42'; },
+      async creerCompte(c) { ibkeysActions.push(`creer:${c.email}`); return { id: `u-${c.email.split('@')[0]}`, identifiant: c.email, email: c.email, nom: c.prenom ?? c.email, actif: true, emailVerifie: false, creeLe: null, lien: 'l' }; },
+      async envoyerDefinitionMotDePasse(u, r) { ibkeysActions.push(`mdp:${u}:${r.clientId}`); },
       async evenements() { return [{ date: '2026-12-14T09:00:00Z', type: 'LOGIN', application: 'ibschool', compte: 'paul', ip: '1.2.3.4', erreur: null }]; },
     });
     const { createApp } = await import('../src/app.js');
@@ -109,23 +111,70 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
     expect((await request(app).post('/api/public/demandes').send({ type: 'DEMO', nom: 'Robot', telephone: '600000000', site: 'spam' })).status).toBe(400);
   });
 
-  it('ouvre un essai libre-service et crée l’établissement dans le produit', async () => {
-    const corps = { produit: 'ibschool', formule: 'PRO', etablissement: 'Collège Bonamoussadi', slug: 'college-bonamoussadi', ville: 'Douala', telephone: '677 88 99 00', client: { type: 'ECOLE' } };
-    produitEnPanne = true;
-    expect((await request(app).post('/api/compte/essai').set(h('paul')).send(corps)).status).toBe(502);
-    produitEnPanne = false;
-    const r = await request(app).post('/api/compte/essai').set(h('paul')).send(corps);
+  it('reçoit les demandes d’essai sans rien créer, puis l’équipe IBTech valide ou refuse', async () => {
+    const corps = { produit: 'ibschool', formule: 'PRO', etablissement: 'Collège Bonamoussadi', slug: 'college-bonamoussadi', typeStructure: 'ECOLE', ville: 'Douala', nom: 'Paul Ndjock', email: users.paul!.email, telephone: '677 88 99 00', conditions: true };
+    // Adresse : contrôle public (format, noms réservés, déjà prise)
+    expect((await request(app).get('/api/public/essais/adresse?produit=ibschool&slug=admin')).body.libre).toBe(false);
+    expect((await request(app).get('/api/public/essais/adresse?produit=ibschool&slug=college-bonamoussadi')).body).toMatchObject({ libre: true, adresse: 'https://college-bonamoussadi.school.ibtech.click' });
+    expect((await request(app).post('/api/public/essais').send({ ...corps, site: 'spam' })).status).toBe(400);
+    expect((await request(app).post('/api/public/essais').send({ ...corps, conditions: false })).status).toBe(400);
+    expect((await request(app).post('/api/public/essais').send({ ...corps, slug: 'ibkeys' })).status).toBe(409);
+    const r = await request(app).post('/api/public/essais').send(corps);
     expect(r.status, JSON.stringify(r.body)).toBe(201);
-    expect(r.body.abonnement).toMatchObject({ statut: 'ESSAI', fin: jour(30), slug: 'college-bonamoussadi' });
-    expect(r.body.produit.adresse).toBe('https://school.ibtech.click');
-    const creer = appels.filter((a) => a.m === 'creer').at(-1)!;
-    expect(creer.corps).toMatchObject({ responsable: { userId: 'u-paul', email: users.paul!.email }, abonnement: { statut: 'ESSAI', formule: 'PRO', utilisateursMax: 15 } });
-    ids.ab = r.body.abonnement.id;
-    ids.client = r.body.clientId;
-    expect((await request(app).post('/api/compte/essai').set(h('paul')).send({ ...corps, slug: 'college-bis' })).status).toBe(409);
-    expect((await request(app).post('/api/compte/essai').set(h('eve')).send({ ...corps, slug: 'college-bonamoussadi' })).status).toBe(409);
-    expect((await request(app).post('/api/compte/essai').set(h('eve')).send({ ...corps, slug: 'deja-prise' })).status).toBe(409);
-    expect(envois.find((e) => e.objet === 'Bienvenue sur IBSchool')).toBeTruthy();
+    expect(r.body).toMatchObject({ numero: expect.stringMatching(/^ESS-\d{4}-00001$/), adresse: 'https://college-bonamoussadi.school.ibtech.click' });
+    expect((await request(app).post('/api/public/essais').send({ ...corps, email: 'autre@x.cm' })).status).toBe(409); // adresse mise de côté
+    expect((await request(app).post('/api/public/essais').send({ ...corps, slug: 'college-bis' })).status).toBe(409); // une demande en attente par e-mail
+    expect(appels.filter((x) => x.m === 'creer')).toHaveLength(0); // rien n'est créé avant validation
+    expect(envois.some((e) => e.objet.startsWith('Essai à valider'))).toBe(true);
+    expect(envois.some((e) => e.objet.includes('bien reçue'))).toBe(true);
+
+    // Seule l'équipe commerciale d'IBTech voit et traite les demandes
+    expect((await request(app).get('/api/cs/essais').set(h('paul'))).status).toBeGreaterThanOrEqual(400);
+    expect((await request(app).get('/api/cs/essais').set(h('paul', true))).status).toBeGreaterThanOrEqual(403);
+    const liste = (await request(app).get('/api/cs/essais?statut=EN_ATTENTE').set(h('ibrahim', true))).body;
+    expect(liste).toHaveLength(1);
+    const id = liste[0].id;
+
+    // Produit en panne : la demande revient en attente avec l'erreur, on peut réessayer
+    produitEnPanne = true;
+    expect((await request(app).post(`/api/cs/essais/${id}/valider`).set(h('ibrahim', true))).status).toBe(502);
+    produitEnPanne = false;
+    expect((await request(app).get('/api/cs/essais?statut=EN_ATTENTE').set(h('ibrahim', true))).body[0].erreur).toBeTruthy();
+
+    const v = await request(app).post(`/api/cs/essais/${id}/valider`).set(h('ibrahim', true));
+    expect(v.status, JSON.stringify(v.body)).toBe(200);
+    expect(v.body).toMatchObject({ statut: 'VALIDEE', adresse: 'https://college-bonamoussadi.school.ibtech.click', nouveauCompte: false });
+    const creer = appels.filter((x) => x.m === 'creer').at(-1)!;
+    expect(creer.corps).toMatchObject({ slug: 'college-bonamoussadi', responsable: { userId: 'u-paul', email: users.paul!.email }, abonnement: { statut: 'ESSAI', formule: 'PRO', utilisateursMax: 15 } });
+    expect(ibkeysActions).toContain('mdp:u-paul:ibconsole'); // e-mail non vérifié : lien pour définir le mot de passe
+    expect(envois.some((e) => e.objet === 'Votre essai de IBSchool est validé')).toBe(true);
+    expect((await request(app).post(`/api/cs/essais/${id}/valider`).set(h('ibrahim', true))).status).toBe(409); // une seule fois
+    ids.ab = v.body.abonnementId;
+    ids.client = v.body.clientId;
+
+    // Nouvelle personne : compte IBKeys créé par la console
+    const r2 = await request(app).post('/api/public/essais').send({ ...corps, etablissement: 'Clinique du Lac', produit: 'ibsante', slug: 'clinique-du-lac', nom: 'Awa Sali', email: 'awa@clinique-lac.cm' });
+    expect(r2.status, JSON.stringify(r2.body)).toBe(201);
+    const id2 = (await request(app).get('/api/cs/essais?statut=EN_ATTENTE').set(h('ibrahim', true))).body[0].id;
+    const v2 = await request(app).post(`/api/cs/essais/${id2}/valider`).set(h('ibrahim', true));
+    expect(v2.status, JSON.stringify(v2.body)).toBe(200);
+    expect(v2.body.nouveauCompte).toBe(true);
+    expect(ibkeysActions).toEqual(expect.arrayContaining(['creer:awa@clinique-lac.cm', 'mdp:u-awa:ibconsole']));
+
+    // Refus motivé : la personne est prévenue, l'adresse redevient libre
+    const r3 = await request(app).post('/api/public/essais').send({ ...corps, etablissement: 'Faux', slug: 'faux-college', nom: 'Robot Humain', email: 'robot@x.cm' });
+    const id3 = (await request(app).get('/api/cs/essais?statut=EN_ATTENTE').set(h('ibrahim', true))).body[0].id;
+    expect(r3.status).toBe(201);
+    expect((await request(app).post(`/api/cs/essais/${id3}/refuser`).set(h('ibrahim', true)).send({ motif: 'Informations incomplètes' })).status).toBe(200);
+    expect((await request(app).get('/api/public/essais/adresse?produit=ibschool&slug=faux-college')).body.libre).toBe(true);
+    expect(envois.some((e) => e.objet.startsWith('Votre demande d’essai') || e.objet.startsWith("Votre demande d'essai"))).toBe(true);
+
+    // Depuis l'espace client connecté : même circuit (demande, pas de création directe)
+    const avant = appels.filter((x) => x.m === 'creer').length;
+    const r4 = await request(app).post('/api/compte/essai').set(h('eve')).send({ produit: 'ibhotel', formule: 'PRO', etablissement: 'Hôtel Eve', slug: 'hotel-eve', telephone: '699 00 11 22' });
+    expect(r4.status, JSON.stringify(r4.body)).toBe(201);
+    expect(r4.body.numero).toMatch(/^ESS-/);
+    expect(appels.filter((x) => x.m === 'creer').length).toBe(avant);
   });
 
   it('donne à chaque client son espace, et rien de plus', async () => {
@@ -174,7 +223,7 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
     await request(app).post('/api/equipe').set(h('ibrahim', true)).send({ email: users.carla!.email, role: 'COMPTABLE' }).expect(201);
     await request(app).get('/api/me').set(h('carla'));
     const t = (await request(app).get('/api/cs/tableau').set(h('ibrahim', true))).body;
-    expect(t).toMatchObject({ mrr: 29_167, arr: 350_004, parStatut: { ACTIF: 1, ESSAI: 0 }, clients: 1 });
+    expect(t).toMatchObject({ mrr: 29_167, arr: 350_004, parStatut: { ACTIF: 1, ESSAI: 1 }, clients: 2 }); // + l'essai validé de la Clinique du Lac
     expect(t.produits[0]).toMatchObject({ produit: 'IBSchool', actifs: 1, mrr: 29_167 });
     expect(t.demandes).toHaveLength(1);
     expect((await request(app).post(`/api/cs/abonnements/${ids.ab}/suspendre`).set(h('carla', true)).send({ motif: 'test' })).status).toBe(403);
@@ -332,7 +381,7 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
     const mdp = await request(app).post('/api/cs/identites/comptes/00000000-0000-4000-8000-0000000000aa/mot-de-passe').set(h('ibrahim', true));
     expect(mdp.body.motDePasse).toBe('Provisoire42');
     await request(app).post('/api/cs/identites/comptes/00000000-0000-4000-8000-0000000000aa/roles').set(h('ibrahim', true)).send({ application: 'ibschool', role: 'ECONOME' }).expect(200);
-    expect(ibkeysActions).toEqual(['+ECONOME@ibschool:00000000-0000-4000-8000-0000000000aa']);
+    expect(ibkeysActions.filter((a) => !/^(creer|mdp):/.test(a))).toEqual(['+ECONOME@ibschool:00000000-0000-4000-8000-0000000000aa']);
     const t = await request(app).post(`/api/cs/clients/${ids.client}/titulaire`).set(h('ibrahim', true)).send({ email: users.paul!.email });
     expect(t.body).toMatchObject({ ok: true, compte: 'paul' });
   });

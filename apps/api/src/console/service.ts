@@ -101,7 +101,7 @@ export async function clientDuCompte(db: Exec, orgId: string, userId: string) {
 export async function demarrerEssai(db: Db, user: { id: string; email: string; name: string }, d: {
   produit: string; formule: 'ESSENTIEL' | 'PRO' | 'ENTREPRISE'; etablissement: string; slug: string; ville?: string | null; telephone: string;
   client?: { nom?: string | null; type?: string | null; niu?: string | null } | null;
-}) {
+}, options: { bienvenue?: boolean } = {}) {
   if (!SLUG.test(d.slug)) throw new HttpError(400, 'Identifiant : minuscules, chiffres et tirets (2 à 63 caractères)');
   if (!user.email) throw new HttpError(400, 'Votre compte IBKeys doit avoir une adresse e-mail');
   const org = await orgIbtech(db);
@@ -145,7 +145,7 @@ export async function demarrerEssai(db: Db, user: { id: string; email: string; n
     throw new HttpError(502, `Le produit n'a pas pu créer votre espace pour le moment. Réessayez dans une minute. (${e instanceof Error ? e.message : e})`);
   });
   await db.update(tAbonnement).set({ synchroLe: new Date().toISOString(), synchroErreur: null }).where(eq(tAbonnement.id, abonnementId));
-  await messageAuto(db, org.id, 'BIENVENUE', c.client, c.produit.id, `Bienvenue sur ${produit.nom}`,
+  if (options.bienvenue !== false) await messageAuto(db, org.id, 'BIENVENUE', c.client, c.produit.id, `Bienvenue sur ${produit.nom}`,
     `Bonjour ${user.name || ''},\n\nVotre essai gratuit de ${produit.nom} pour « ${c.ab.etablissement} » est ouvert jusqu'au ${dateFr(c.ab.fin)}.\n\nAccès : ${produit.adresse}\nVotre espace client IBTech : ${reglages.CONSOLE_PUBLIC_URL}/compte\n\nÀ votre écoute,\nL'équipe IBTech`);
   return { abonnement: c.ab, produit: { code: produit.code, nom: produit.nom, adresse: produit.adresse }, clientId: client.id };
 }

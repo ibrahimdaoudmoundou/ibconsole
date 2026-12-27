@@ -11,6 +11,7 @@ import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
+import { adresseLibre, deposerDemande } from '../console/essais.js';
 import type { Db } from '../db/client.js';
 import { tDemande, tProduit } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
@@ -70,6 +71,32 @@ export function publicRouter(db: Db) {
     const numero = await nextNumber(db, org.id, 'Demande.numero', 'DEM');
     await db.insert(tDemande).values({ organisationId: org.id, createdBy: 'vitrine', numero, type: b.type, produitId: p?.id ?? null, nom: b.nom, organisation: b.organisation ?? null, telephone: b.telephone, email: b.email ?? null, ville: b.ville ?? null, message: b.message ?? null, statut: 'NOUVELLE' });
     res.status(201).json({ numero });
+  });
+
+  /** Essai gratuit : vérification de l'adresse demandée (nom.<produit>.ibtech.click). */
+  r.get('/essais/adresse', rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false }), async (req, res) => {
+    const q = z.object({ produit: z.string().trim().max(40), slug: z.string().trim().toLowerCase().max(63) }).parse(req.query);
+    res.json(await adresseLibre(db, q.produit, q.slug));
+  });
+
+  /** Essai gratuit : demande déposée sans compte, examinée par l'équipe IBTech avant toute création. */
+  r.post('/essais', rateLimit({ windowMs: 3_600_000, limit: process.env.NODE_ENV === 'test' ? 1000 : 5, standardHeaders: 'draft-8', legacyHeaders: false }), async (req, res) => {
+    const b = z.object({
+      produit: z.string().trim().max(40),
+      formule: z.enum(['ESSENTIEL', 'PRO', 'ENTREPRISE']).default('PRO'),
+      etablissement: z.string().trim().min(2).max(160),
+      slug: z.string().trim().toLowerCase().max(63),
+      typeStructure: z.string().trim().max(40).nullish(),
+      ville: z.string().trim().max(120).nullish(),
+      nom: z.string().trim().min(2).max(160),
+      email: z.email().max(255),
+      telephone: z.string().trim().min(8).max(32),
+      message: z.string().trim().max(2000).nullish(),
+      conditions: z.literal(true, { error: 'Acceptez les conditions d\'utilisation' }),
+      site: z.string().max(0).optional(), // champ piège : rempli par les robots
+    }).parse(req.body);
+    const { conditions: _c, site: _s, ...d } = b;
+    res.status(201).json(await deposerDemande(db, { ...d, ip: req.ip ?? null }));
   });
 
   r.post('/paiements/notchpay', async (req, res) => {

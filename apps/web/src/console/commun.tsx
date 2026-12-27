@@ -29,6 +29,10 @@ const STATUTS: Record<string, [string, string]> = {
   BROUILLON: ['Brouillon', 'border-line text-ink-soft'],
   ENVOYE: ['Envoyé', 'border-teal text-teal-600'],
   ECHEC: ['Échec', 'border-danger text-danger'],
+  EN_ATTENTE: ['À traiter', 'border-amber text-amber'],
+  EN_COURS: ['En cours', 'border-amber text-amber'],
+  VALIDEE: ['Validée', 'border-teal text-teal-600'],
+  REFUSEE: ['Refusée', 'border-danger text-danger'],
 };
 /** Tampon de statut, comme sur une pièce comptable. */
 export function Tampon({ s }: { s: string }) {
