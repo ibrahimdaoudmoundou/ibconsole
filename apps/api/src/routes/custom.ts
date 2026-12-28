@@ -135,7 +135,9 @@ export function customRouter(db: Db) {
     const cible = { code: produit!.code, apiUrl: produit!.apiUrl };
     const abo = { statut: b.statut, fin, formule: formule.code, utilisateursMax: formule.utilisateursMax ?? null };
     const echec = (e: unknown) => { throw new HttpError(502, e instanceof Error ? e.message : String(e)); };
-    if (b.existante) {
+    if (!produit!.apiUrl) {
+      // Application connectée : la structure existe dans l'application ; la Console tient l'abonnement, l'application le lit
+    } else if (b.existante) {
       // Rattachement : la structure doit exister ; la console prend la main sur son abonnement
       await produits().resume(cible, b.slug).catch((e) => { throw new HttpError(e instanceof ErreurProduit && e.status === 404 ? 404 : 502, e instanceof ErreurProduit && e.status === 404 ? `Aucune structure « ${b.slug} » dans ${produit!.nom}` : String(e instanceof Error ? e.message : e)); });
       await produits().majAbonnement(cible, b.slug, abo).catch(echec);

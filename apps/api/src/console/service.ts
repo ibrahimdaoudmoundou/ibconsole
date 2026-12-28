@@ -2,7 +2,7 @@
  * IBTech Console — opérations métier partagées par l'espace IBTech, l'espace client et les routes publiques :
  * structure IBTech, catalogue, essai, facturation, paiement, échéances et synchronisation vers les produits.
  */
-import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne, notInArray, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { journal, organisations } from '../db/core.js';
 import { tAbonnement, tClient, tCommunication, tFacture, tFormule, tPaiement, tProduit } from '../db/schema.js';
@@ -33,7 +33,7 @@ export async function assurerCatalogue(db: Exec, orgId: string) {
   for (const p of CATALOGUE_DEFAUT) {
     let [prod] = await db.select().from(tProduit).where(and(eq(tProduit.organisationId, orgId), eq(tProduit.code, p.code)));
     if (!prod) {
-      [prod] = await db.insert(tProduit).values({ organisationId: orgId, createdBy: 'console', code: p.code, nom: p.nom, secteur: p.secteur, accroche: p.accroche, adresse: p.adresse, apiUrl: p.apiUrl, statut: 'EN_LIGNE', multiStructure: true, prixLicence: p.prixLicence, maintenanceAnnuelle: p.maintenanceAnnuelle, ordre: p.ordre }).returning();
+      [prod] = await db.insert(tProduit).values({ organisationId: orgId, createdBy: 'console', code: p.code, nom: p.nom, secteur: p.secteur, accroche: p.accroche, adresse: p.adresse, apiUrl: p.apiUrl, statut: (p as { statut?: string }).statut ?? 'EN_LIGNE', multiStructure: (p as { multiStructure?: boolean }).multiStructure ?? true, prixLicence: p.prixLicence, maintenanceAnnuelle: p.maintenanceAnnuelle, ordre: p.ordre }).returning();
       ajoutes++;
     }
     for (const f of p.formules) {
@@ -51,7 +51,7 @@ export async function produitParCode(db: Exec, orgId: string, code: string) {
 
 /** Catalogue public d'un produit (formules proposées, licence). */
 export async function cataloguePublic(db: Exec, orgId: string, code?: string) {
-  const ps = await db.select().from(tProduit).where(and(eq(tProduit.organisationId, orgId), ne(tProduit.statut, 'RETIRE'), ...(code ? [eq(tProduit.code, code)] : []))).orderBy(asc(tProduit.ordre), asc(tProduit.nom));
+  const ps = await db.select().from(tProduit).where(and(eq(tProduit.organisationId, orgId), notInArray(tProduit.statut, ['RETIRE', 'PRIVE']), ...(code ? [eq(tProduit.code, code)] : []))).orderBy(asc(tProduit.ordre), asc(tProduit.nom));
   const fs = ps.length ? await db.select().from(tFormule).where(and(inArray(tFormule.produitId, ps.map((p) => p.id)), eq(tFormule.actif, true))) : [];
   const ordre = { ESSENTIEL: 0, PRO: 1, ENTREPRISE: 2 } as Record<string, number>;
   return ps.map((p) => ({
