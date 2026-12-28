@@ -2,3 +2,5 @@
 /* Charte commune (régénérée), puis direction artistique du produit (theme.css, conservé) */
 @import "./charte.css";
 @import "./theme.css";
+/* Couleurs et polices de la marque (générées depuis la fiche de marque) */
+@import "./marque.css";

@@ -17,3 +17,11 @@
 ## WARN slop_lint assumés
 - `eyebrow` sur `.colonne` et `Tampon` : en-têtes de colonnes en petites capitales et tampons de statut font partie du registre.
 - `glass` sur l'en-tête de la vitrine : fichier commun de l'usine (toutes les vitrines), à reprendre au niveau du modèle.
+
+## Marque (décembre 2026)
+
+Kit de marque IBTech « Un carré, douze métiers » : le carré du logo IBTech prend un métier dans chaque produit.
+IBTech Console : slogan « Une seule porte pour onze métiers. », couleur #D2CEC2, carré #FFFFFF. Les valeurs sont dans `apps/web/src/marque.css` (couleurs, elles priment sur
+`theme.css`) et `apps/web/src/custom/marque.ts` (slogan, symbole, composition du haut de page) ; toutes deux sont générées
+depuis `marques/ibconsole/` de l'usine. Les noms de produits s'écrivent en Funnel Display. Les visuels `public/marque/telephone.webp`
+et `objet.webp` sont des illustrations avec des données d'exemple. Photos : licence Pexels.

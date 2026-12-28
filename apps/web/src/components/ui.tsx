@@ -5,10 +5,9 @@ import { spec } from '@ibconsole/shared';
 export function Logo({ light = false }: { light?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
-      <img src="/favicon.svg" alt="" className="size-8" />
+      <img src="/favicon.svg" alt="" className="size-9" />
       <div className="leading-tight">
-        <div className={`font-display text-[15px] font-semibold ${light ? 'text-white' : 'text-navy-950'}`}>{spec.name}</div>
-        <div className={`text-[11px] ${light ? 'text-navy-300' : 'text-ink-soft'}`}>IBTech</div>
+        <div className={`font-marque text-lg font-semibold tracking-[-0.02em] ${light ? 'text-white' : 'text-navy-950'}`}>{spec.name}</div>
       </div>
     </div>
   );

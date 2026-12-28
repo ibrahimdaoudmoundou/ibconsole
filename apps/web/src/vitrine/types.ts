@@ -28,3 +28,30 @@ export interface ContenuVitrine {
   /** Documentation utilisateur. */
   guide: readonly PageGuide[];
 }
+
+/** Fiche de marque du produit : couleurs, slogan, symbole et mise en page du haut de la vitrine. */
+export interface FicheMarque {
+  nom: string;
+  slogan: readonly string[];
+  graisse: number;
+  /** Taille du slogan en px sur grand écran. */
+  taille: number;
+  sol: string;
+  forme: string;
+  /** Couleur du carré IBTech dans le symbole. */
+  noeud: string;
+  clair: string;
+  sombre: string;
+  action: string;
+  actionTexte: string;
+  fondTelephone: string;
+  fondObjet: string;
+  decoupe: { regle: 'evenodd' | 'nonzero'; trace: string; noeud: readonly [number, number]; trait?: string };
+  cadrageFenetre: string;
+  cadragePhoto: string;
+  photoAlt: string;
+  objetAlt: string;
+  /** 0 à 3 : composition du haut de page. */
+  disposition: number;
+  police: string;
+}

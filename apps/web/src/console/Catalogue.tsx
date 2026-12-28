@@ -10,6 +10,7 @@ import { Section } from '../vitrine/Vitrine';
 import { SectionSecurite } from '../vitrine/Securite';
 import { vitrine } from '../custom/vitrine';
 import { Montant, nombre } from './commun';
+import { HeroMarque, boutonContour, boutonPlein, stylePlein } from '../vitrine/HeroMarque';
 import type { ProduitCat } from './EspaceClient';
 
 function useCatalogue() {
@@ -20,6 +21,23 @@ function useCatalogue() {
 }
 
 const depuis = (p: ProduitCat) => Math.min(...p.formules.map((f) => f.prixMensuel));
+
+/** Les onze applications forment le symbole de la console ; le carré blanc est la porte d'entrée. */
+const CASES = [
+  ['ibschool', 'IBSchool', 1, 1], ['ibsante', 'IBSanté', 2, 1], ['ibcommerce', 'IBCommerce', 3, 1], ['ibhotel', 'IBHotel', 4, 1],
+  ['ibong', 'IBONG', 1, 2], ['ibimmo', 'IBImmo', 4, 2], ['ibcabinet', 'IBCabinet', 1, 3], ['ibeglise', 'IBÉglise', 4, 3],
+  ['iblogistique', 'IBLogistique', 1, 4], ['ibprod', 'IBProd', 2, 4], ['ibcourrier', 'IBCourrier', 3, 4],
+] as const;
+const icone = (nom: string) => CASES.find(([, n]) => n.toLowerCase() === nom.toLowerCase())?.[0];
+
+function Mosaique() {
+  return (
+    <div className="mx-auto grid aspect-square w-full max-w-[480px] grid-cols-4 grid-rows-4">
+      {CASES.map(([slug, nom, x, y]) => <img key={slug} src={`/marque/apps/${slug}.svg`} alt={nom} className="block size-full" style={{ gridColumn: x, gridRow: y }} />)}
+      <span aria-hidden="true" className="bg-white" style={{ gridColumn: 4, gridRow: 4 }} />
+    </div>
+  );
+}
 
 /** Le relevé : une ligne par application, cochable ; le total en bas avec son double trait. */
 function Releve({ produits }: { produits: ProduitCat[] }) {
@@ -59,26 +77,32 @@ export function AccueilConsole() {
   const enLigne = (c ?? []).filter((p) => p.statut !== 'RETIRE');
   return (
     <>
-      <section className="px-4 pb-16 pt-12 md:px-8 md:pb-20 md:pt-16">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-12 lg:grid-cols-[1fr_1.05fr] [&>*]:min-w-0">
-          <div className="lg:pt-6">
-            <p className="colonne">IBTech · Douala, Cameroun</p>
-            <h1 className="mt-3 font-display text-4xl leading-[1.08] text-navy-950 md:text-6xl">{vitrine.titre}</h1>
-            <p className="mt-5 max-w-xl text-lg text-ink-soft md:text-xl">{vitrine.sousTitre}</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <a href="/essai" className="btn-primary px-5 py-3 text-base">Essayer 30 jours gratuitement <ArrowRight className="size-4" /></a>
-              <Link to="/demande?type=DEMO" className="btn-ghost px-5 py-3 text-base">Demander une démo</Link>
+      <HeroMarque
+        surtitre="IBTech · Yaoundé, Cameroun"
+        texte={vitrine.sousTitre}
+        actions={<>
+          <a href="/essai" className={boutonPlein} style={stylePlein}>Essayer 30 jours gratuitement <ArrowRight className="size-4" /></a>
+          <Link to="/demande?type=DEMO" className={boutonContour}>Demander une démo</Link>
+        </>}
+        note="Un seul compte IBKeys pour toutes les applications. Paiement par MTN MoMo ou Orange Money."
+        visuel={<Mosaique />}
+        suite={(
+          <div className="grid lg:grid-cols-[1fr_1.35fr]">
+            <div className="relative min-h-[360px] bg-navy-950">
+              <img src="/marque/photo.webp" alt="Un entrepreneur avec son ordinateur" className="absolute inset-0 size-full object-cover object-[50%_25%]" loading="lazy" />
             </div>
-            <p className="mt-4 text-sm text-ink-soft">Un seul compte IBKeys pour toutes les applications. Paiement par MTN MoMo ou Orange Money.</p>
+            <div className="bg-[#8A877F] px-4 py-12 sm:px-8 lg:p-14">
+              {c ? <Releve produits={enLigne} /> : <div className="bg-surface p-8 text-sm text-ink-soft">{err ? 'Le catalogue ne répond pas pour le moment. Réessayez dans une minute.' : 'Ouverture du relevé…'}</div>}
+            </div>
           </div>
-          {c ? <Releve produits={enLigne} /> : <div className="border-2 border-dashed border-regle p-8 text-sm text-ink-soft">{err ? 'Le catalogue ne répond pas pour le moment. Réessayez dans une minute.' : 'Ouverture du relevé…'}</div>}
-        </div>
-      </section>
+        )}
+      />
 
       <Section id="produits" titre="Les applications" intro="Chacune a son site, sa documentation et son essai gratuit. Une entreprise peut en utiliser plusieurs avec le même compte." fond="bg-surface border-y-2 border-navy-950">
         <div className="grid gap-px border-2 border-navy-950 bg-navy-950 sm:grid-cols-2 lg:grid-cols-3">
           {enLigne.map((p) => (
             <article key={p.code} className="flex flex-col bg-surface p-5">
+              {icone(p.nom) && <img src={`/marque/apps/${icone(p.nom)}.svg`} alt="" className="mb-4 size-14" />}
               <p className="colonne">{p.secteur}</p>
               <h3 className="mt-1 font-display text-2xl text-navy-950">{p.nom}</h3>
               <p className="mt-2 flex-1 text-sm text-ink-soft">{p.accroche}</p>
