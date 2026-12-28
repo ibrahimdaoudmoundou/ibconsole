@@ -11,7 +11,8 @@ import { nextNumber } from '../lib/numbering.js';
 import { CATALOGUE_DEFAUT } from './catalogue-defaut.js';
 import { statutCalcule, prolonger, type Statut } from './cycle.js';
 import { ajouterJours, dateFr, ecartJours, fcfa, jourDouala } from './dates.js';
-import { envoyerMessage } from './messages.js';
+import { envoyerMessage, type PieceJointe } from './messages.js';
+import { facturePdf } from './facture-pdf.js';
 import { ErreurProduit, produits } from './produits.js';
 import { reglages } from './reglages.js';
 
@@ -184,6 +185,8 @@ export async function facturerRenouvellement(db: Db, orgId: string, abonnementId
  * facture payée ; si elle porte sur un abonnement, la période est prolongée et l'abonnement passe ACTIF.
  * Idempotent : un paiement déjà RÉUSSI ne prolonge pas deux fois.
  */
+const METHODES: Record<string, string> = { MTN_MOMO: 'MTN Mobile Money', ORANGE_MONEY: 'Orange Money', ESPECES: 'Espèces', VIREMENT: 'Virement', CARTE: 'Carte bancaire', CHEQUE: 'Chèque' };
+
 export async function confirmerPaiement(db: Db, orgId: string, paiementId: string, montantConfirme?: number) {
   const r = await db.transaction(async (tx) => {
     const [p] = await tx.select().from(tPaiement).where(and(eq(tPaiement.organisationId, orgId), eq(tPaiement.id, paiementId))).for('update');
@@ -201,13 +204,21 @@ export async function confirmerPaiement(db: Db, orgId: string, paiementId: strin
     const fin = prolonger(ab!.fin, f.periodeMois ?? 1);
     await tx.update(tAbonnement).set({ statut: 'ACTIF', fin, updatedAt: new Date().toISOString() }).where(eq(tAbonnement.id, ab!.id));
     await tx.insert(journal).values({ organisationId: orgId, userId: p.auteur ?? 'paiement', action: 'UPDATE', entite: 'Abonnement', entiteId: ab!.id, details: { paiement: p.numero, facture: f.numero, fin } });
-    return { deja: false as const, abonnementId: ab!.id };
+    return { deja: false as const, abonnementId: ab!.id, paiement: p!, facture: f! };
   });
-  if (r.abonnementId) {
+  if (r.abonnementId && 'facture' in r && r.facture && r.paiement) {
     await synchroniser(db, orgId, r.abonnementId);
     const c = await contexteAbonnement(db, orgId, r.abonnementId);
-    await messageAuto(db, orgId, 'PAIEMENT', c.client, c.produit.id, `Paiement reçu · ${c.produit.nom}`,
-      `Bonjour,\n\nNous avons bien reçu votre paiement. Votre abonnement ${c.produit.nom} (formule ${c.formule.nom}) pour « ${c.ab.etablissement} » est actif jusqu'au ${dateFr(c.ab.fin)}.\n\nVos factures : ${reglages.CONSOLE_PUBLIC_URL}/compte\n\nMerci de votre confiance,\nL'équipe IBTech`);
+    const { paiement: p, facture: f } = r;
+    // La facture PDF part en pièce jointe ; si sa génération échoue, l'e-mail part quand même avec le lien
+    const pdf = await facturePdf(db, orgId, f.id).catch(() => null);
+    const adresse = c.produit.adresse ? (() => { const u = new URL(c.produit.adresse!); return `${u.protocol}//${c.ab.slug}.${u.host}`; })() : null;
+    await messageAuto(db, orgId, 'PAIEMENT', c.client, c.produit.id, `Paiement reçu · ${c.produit.nom} · facture ${f.numero}`,
+      `Bonjour,\n\nNous avons bien reçu votre paiement. Merci !\n\n` +
+      `Facture : ${f.numero}${pdf ? ' (en pièce jointe)' : ''}\nObjet : ${f.objet}\nMontant payé : ${fcfa(p.montant)}\nMode de paiement : ${METHODES[p.methode] ?? p.methode}${p.reference ? `\nRéférence : ${p.reference}` : ''}\nDate : ${dateFr(jourDouala())}\n\n` +
+      `Votre abonnement ${c.produit.nom} (formule ${c.formule.nom}) pour « ${c.ab.etablissement} » est actif jusqu'au ${dateFr(c.ab.fin)}.\n\n` +
+      `Vos factures et votre abonnement : ${adresse ? `${adresse}/abonnement` : `${reglages.CONSOLE_PUBLIC_URL}/compte`}\n\nMerci de votre confiance,\nL'équipe IBTech`,
+      undefined, pdf ? [{ nom: `${f.numero}.pdf`, contenu: pdf }] : undefined);
   }
   return r;
 }
@@ -248,12 +259,12 @@ export async function passerEcheances(db: Db, orgId: string, jour = jourDouala()
  * Message automatique au client (e-mail si possible), tracé dans Communications.
  * `cle` évite les doublons (même rappel, même échéance) : rien n'est envoyé si un message porte déjà cette clé.
  */
-export async function messageAuto(db: Db, orgId: string, type: 'BIENVENUE' | 'RAPPEL_ECHEANCE' | 'PAIEMENT' | 'SUSPENSION', client: typeof tClient.$inferSelect, produitId: string | null, objet: string, corps: string, cle?: string) {
+export async function messageAuto(db: Db, orgId: string, type: 'BIENVENUE' | 'RAPPEL_ECHEANCE' | 'PAIEMENT' | 'SUSPENSION', client: typeof tClient.$inferSelect, produitId: string | null, objet: string, corps: string, cle?: string, pieces?: PieceJointe[]) {
   if (cle) {
     const [deja] = await db.select({ id: tCommunication.id }).from(tCommunication).where(and(eq(tCommunication.organisationId, orgId), eq(tCommunication.clientId, client.id), sql`${tCommunication.auteur} = ${`auto:${cle}`}`));
     if (deja) return false;
   }
-  const res = client.email ? await envoyerMessage({ canal: 'EMAIL', destinataires: [{ nom: client.contact ?? client.nom, email: client.email, telephone: client.telephone }], objet, corps }) : { envoyes: 0, echecs: 0, liens: [] };
+  const res = client.email ? await envoyerMessage({ canal: 'EMAIL', destinataires: [{ nom: client.contact ?? client.nom, email: client.email, telephone: client.telephone }], objet, corps, pieces }) : { envoyes: 0, echecs: 0, liens: [] };
   await db.insert(tCommunication).values({
     organisationId: orgId, createdBy: 'console', objet, canal: 'EMAIL', cible: 'CLIENT', clientId: client.id, produitId, corps, automatique: type,
     statut: res.envoyes ? 'ENVOYE' : client.email ? 'ECHEC' : 'BROUILLON', envoyeLe: res.envoyes ? new Date().toISOString() : null, destinataires: res.envoyes, auteur: cle ? `auto:${cle}` : 'auto',

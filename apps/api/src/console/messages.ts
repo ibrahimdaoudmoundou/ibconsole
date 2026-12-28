@@ -5,7 +5,9 @@
 import { reglages } from './reglages.js';
 
 export interface Destinataire { nom?: string | null; email?: string | null; telephone?: string | null }
-export interface Envoi { canal: 'EMAIL' | 'WHATSAPP' | 'SMS'; destinataires: Destinataire[]; objet: string; corps: string }
+/** pieces : pièces jointes (e-mail seulement), par exemple la facture PDF. */
+export interface PieceJointe { nom: string; contenu: Buffer }
+export interface Envoi { canal: 'EMAIL' | 'WHATSAPP' | 'SMS'; destinataires: Destinataire[]; objet: string; corps: string; pieces?: PieceJointe[] }
 export interface Resultat { envoyes: number; echecs: number; liens: { nom: string; lien: string }[] }
 
 /** Numéro camerounais au format international sans « + » (6XXXXXXXX → 2376XXXXXXXX). */
@@ -24,12 +26,12 @@ const html = (objet: string, corps: string) => `<!doctype html><html lang="fr"><
 ${corps.split(/\n{2,}/).map((p) => `<p style="margin:0 0 12px">${echapper(p).replace(/\n/g, '<br>').replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#1f5fbf">$1</a>')}</p>`).join('')}</div>
 <p style="font-size:12px;color:#6b7280;margin-top:16px">IBTech · ibtech.click</p></div></body></html>`;
 
-async function emailResend(dest: Destinataire, objet: string, corps: string) {
+async function emailResend(dest: Destinataire, objet: string, corps: string, pieces: PieceJointe[] = []) {
   if (!reglages.RESEND_API_KEY || !dest.email) return false;
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${reglages.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: reglages.EMAIL_EXPEDITEUR, to: [dest.email], reply_to: reglages.EMAIL_EQUIPE, subject: objet, text: corps, html: html(objet, corps) }),
+    body: JSON.stringify({ from: reglages.EMAIL_EXPEDITEUR, to: [dest.email], reply_to: reglages.EMAIL_EQUIPE, subject: objet, text: corps, html: html(objet, corps), ...(pieces.length ? { attachments: pieces.map((x) => ({ filename: x.nom, content: x.contenu.toString('base64') })) } : {}) }),
     signal: AbortSignal.timeout(15_000),
   }).catch(() => null);
   return !!r?.ok;
@@ -39,7 +41,7 @@ export type Expediteur = (e: Envoi) => Promise<Resultat>;
 const defaut: Expediteur = async (e) => {
   if (e.canal === 'EMAIL') {
     let envoyes = 0, echecs = 0;
-    for (const d of e.destinataires) (await emailResend(d, e.objet, e.corps)) ? envoyes++ : echecs++;
+    for (const d of e.destinataires) (await emailResend(d, e.objet, e.corps, e.pieces)) ? envoyes++ : echecs++;
     return { envoyes, echecs, liens: [] };
   }
   const texte = `*${e.objet}*\n\n${e.corps}`;

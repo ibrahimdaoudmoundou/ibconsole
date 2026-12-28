@@ -21,7 +21,7 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
   let app: import('express').Express;
   let pg2: pg.Pool;
   const appels: Appel[] = [];
-  const envois: { canal: string; destinataires: unknown[]; objet: string; corps?: string }[] = [];
+  const envois: { canal: string; destinataires: unknown[]; objet: string; corps?: string; pieces?: { nom: string; contenu: Buffer }[] }[] = [];
   let produitEnPanne = false;
   let statutOperateur: 'EN_ATTENTE' | 'REUSSI' = 'EN_ATTENTE';
   let derniereReference = '';
@@ -68,7 +68,7 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
       async modifierMembre(_p, slug, id, m) { const x = membres[slug]!.find((y) => y.id === id)!; Object.assign(x, m); return x; },
     });
     const { definirExpediteur } = await import('../src/console/messages.js');
-    definirExpediteur(async (e) => { envois.push({ canal: e.canal, destinataires: e.destinataires, objet: e.objet, corps: e.corps }); return e.canal === 'EMAIL' ? { envoyes: e.destinataires.filter((d) => d.email).length, echecs: e.destinataires.filter((d) => !d.email).length, liens: [] } : { envoyes: 0, echecs: 0, liens: e.destinataires.map((d) => ({ nom: String(d.nom), lien: `https://wa.me/237${String(d.telephone).replace(/\D/g, '').slice(-9)}` })) }; });
+    definirExpediteur(async (e) => { envois.push({ canal: e.canal, destinataires: e.destinataires, objet: e.objet, corps: e.corps, pieces: e.pieces }); return e.canal === 'EMAIL' ? { envoyes: e.destinataires.filter((d) => d.email).length, echecs: e.destinataires.filter((d) => !d.email).length, liens: [] } : { envoyes: 0, echecs: 0, liens: e.destinataires.map((d) => ({ nom: String(d.nom), lien: `https://wa.me/237${String(d.telephone).replace(/\D/g, '').slice(-9)}` })) }; });
     const { configurerFournisseur } = await import('../src/payments/index.js');
     configurerFournisseur({ nom: 'test', async demander(d) { derniereReference = d.reference; return { referenceExterne: `ext-${d.reference}`, statut: 'EN_ATTENTE' }; }, async statut() { return { statut: statutOperateur, montant: 1_000_000 }; }, signatureValide: () => true });
     const { definirIbkeys } = await import('../src/console/identites.js');
@@ -218,7 +218,12 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
     expect(appels.filter((x) => x.m === 'maj').at(-1)!.corps).toMatchObject({ statut: 'ACTIF' });
     const pdf = await request(app).get(`/api/compte/factures/${f.body.id}/pdf`).set(h('paul')).buffer(true).parse((res, cb) => { const b: Buffer[] = []; res.on('data', (c: Buffer) => b.push(c)); res.on('end', () => cb(null, Buffer.concat(b))); });
     expect((pdf.body as Buffer).subarray(0, 4).toString()).toBe('%PDF');
-    expect(envois.some((e) => e.objet.startsWith('Paiement reçu'))).toBe(true);
+    const recu = envois.find((e) => e.objet.startsWith('Paiement reçu'))!;
+    expect(recu.objet).toContain('facture FAC-');
+    expect(recu.corps).toContain('Montant payé : 350 000 FCFA');
+    expect(recu.corps).toContain('Mode de paiement : MTN Mobile Money');
+    expect(recu.pieces?.[0]?.nom).toMatch(/^FAC-.*\.pdf$/);
+    expect(recu.pieces?.[0]?.contenu.subarray(0, 4).toString()).toBe('%PDF');
   });
 
   it('donne au personnel IBTech le tableau de bord et les actions commerciales', async () => {
