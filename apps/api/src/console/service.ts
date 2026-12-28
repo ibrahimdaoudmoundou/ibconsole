@@ -2,7 +2,7 @@
  * IBTech Console — opérations métier partagées par l'espace IBTech, l'espace client et les routes publiques :
  * structure IBTech, catalogue, essai, facturation, paiement, échéances et synchronisation vers les produits.
  */
-import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne, notInArray, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { journal, organisations } from '../db/core.js';
 import { tAbonnement, tClient, tCommunication, tFacture, tFormule, tPaiement, tProduit } from '../db/schema.js';
@@ -11,7 +11,8 @@ import { nextNumber } from '../lib/numbering.js';
 import { CATALOGUE_DEFAUT } from './catalogue-defaut.js';
 import { statutCalcule, prolonger, type Statut } from './cycle.js';
 import { ajouterJours, dateFr, ecartJours, fcfa, jourDouala } from './dates.js';
-import { envoyerMessage } from './messages.js';
+import { envoyerMessage, type PieceJointe } from './messages.js';
+import { facturePdf } from './facture-pdf.js';
 import { ErreurProduit, produits } from './produits.js';
 import { reglages } from './reglages.js';
 
@@ -26,13 +27,13 @@ export async function orgIbtech(db: Exec) {
   return c ?? (await db.select().from(organisations).where(eq(organisations.slug, reglages.CONSOLE_ORG)))[0]!;
 }
 
-/** Catalogue initial (12 produits, 3 formules chacun) : ajoute ce qui manque, ne modifie jamais l'existant. */
+/** Catalogue initial (11 produits, 3 formules chacun) : ajoute ce qui manque, ne modifie jamais l'existant. */
 export async function assurerCatalogue(db: Exec, orgId: string) {
   let ajoutes = 0;
   for (const p of CATALOGUE_DEFAUT) {
     let [prod] = await db.select().from(tProduit).where(and(eq(tProduit.organisationId, orgId), eq(tProduit.code, p.code)));
     if (!prod) {
-      [prod] = await db.insert(tProduit).values({ organisationId: orgId, createdBy: 'console', code: p.code, nom: p.nom, secteur: p.secteur, accroche: p.accroche, adresse: p.adresse, apiUrl: p.apiUrl, statut: 'EN_LIGNE', multiStructure: true, prixLicence: p.prixLicence, maintenanceAnnuelle: p.maintenanceAnnuelle, ordre: p.ordre }).returning();
+      [prod] = await db.insert(tProduit).values({ organisationId: orgId, createdBy: 'console', code: p.code, nom: p.nom, secteur: p.secteur, accroche: p.accroche, adresse: p.adresse, apiUrl: p.apiUrl, statut: (p as { statut?: string }).statut ?? 'EN_LIGNE', multiStructure: (p as { multiStructure?: boolean }).multiStructure ?? true, prixLicence: p.prixLicence, maintenanceAnnuelle: p.maintenanceAnnuelle, ordre: p.ordre }).returning();
       ajoutes++;
     }
     for (const f of p.formules) {
@@ -50,7 +51,7 @@ export async function produitParCode(db: Exec, orgId: string, code: string) {
 
 /** Catalogue public d'un produit (formules proposées, licence). */
 export async function cataloguePublic(db: Exec, orgId: string, code?: string) {
-  const ps = await db.select().from(tProduit).where(and(eq(tProduit.organisationId, orgId), ne(tProduit.statut, 'RETIRE'), ...(code ? [eq(tProduit.code, code)] : []))).orderBy(asc(tProduit.ordre), asc(tProduit.nom));
+  const ps = await db.select().from(tProduit).where(and(eq(tProduit.organisationId, orgId), notInArray(tProduit.statut, ['RETIRE', 'PRIVE']), ...(code ? [eq(tProduit.code, code)] : []))).orderBy(asc(tProduit.ordre), asc(tProduit.nom));
   const fs = ps.length ? await db.select().from(tFormule).where(and(inArray(tFormule.produitId, ps.map((p) => p.id)), eq(tFormule.actif, true))) : [];
   const ordre = { ESSENTIEL: 0, PRO: 1, ENTREPRISE: 2 } as Record<string, number>;
   return ps.map((p) => ({
@@ -123,7 +124,7 @@ export async function demarrerEssai(db: Db, user: { id: string; email: string; n
     }
     if (client) {
       const [essai] = await tx.select({ id: tAbonnement.id }).from(tAbonnement).where(and(eq(tAbonnement.clientId, client.id), eq(tAbonnement.produitId, produit.id), eq(tAbonnement.statut, 'ESSAI')));
-      if (essai) throw new HttpError(409, `Vous avez déjà un essai de ${produit.nom} en cours`);
+      if (essai) throw new HttpError(409, `Vous avez déjà un essai d’${produit.nom} en cours`);
     } else {
       client = (await tx.insert(tClient).values({ organisationId: org.id, createdBy: user.id, nom: d.client?.nom?.trim() || d.etablissement, type: d.client?.type ?? null, contact: user.name || null, telephone: d.telephone, email: user.email.toLowerCase(), ville: d.ville ?? null, niu: d.client?.niu ?? null, source: 'ESSAI', proprietaireId: user.id }).returning())[0]!;
     }
@@ -146,7 +147,7 @@ export async function demarrerEssai(db: Db, user: { id: string; email: string; n
   });
   await db.update(tAbonnement).set({ synchroLe: new Date().toISOString(), synchroErreur: null }).where(eq(tAbonnement.id, abonnementId));
   if (options.bienvenue !== false) await messageAuto(db, org.id, 'BIENVENUE', c.client, c.produit.id, `Bienvenue sur ${produit.nom}`,
-    `Bonjour ${user.name || ''},\n\nVotre essai gratuit de ${produit.nom} pour « ${c.ab.etablissement} » est ouvert jusqu'au ${dateFr(c.ab.fin)}.\n\nAccès : ${produit.adresse}\nVotre espace client IBTech : ${reglages.CONSOLE_PUBLIC_URL}/compte\n\nÀ votre écoute,\nL'équipe IBTech`);
+    `Bonjour ${user.name || ''},\n\nVotre essai gratuit d’${produit.nom} pour « ${c.ab.etablissement} » est ouvert jusqu'au ${dateFr(c.ab.fin)}.\n\nAccès : ${produit.adresse}\nVotre espace client IBTech : ${reglages.CONSOLE_PUBLIC_URL}/compte\n\nÀ votre écoute,\nL'équipe IBTech`);
   return { abonnement: c.ab, produit: { code: produit.code, nom: produit.nom, adresse: produit.adresse }, clientId: client.id };
 }
 
@@ -184,6 +185,8 @@ export async function facturerRenouvellement(db: Db, orgId: string, abonnementId
  * facture payée ; si elle porte sur un abonnement, la période est prolongée et l'abonnement passe ACTIF.
  * Idempotent : un paiement déjà RÉUSSI ne prolonge pas deux fois.
  */
+const METHODES: Record<string, string> = { MTN_MOMO: 'MTN Mobile Money', ORANGE_MONEY: 'Orange Money', ESPECES: 'Espèces', VIREMENT: 'Virement', CARTE: 'Carte bancaire', CHEQUE: 'Chèque' };
+
 export async function confirmerPaiement(db: Db, orgId: string, paiementId: string, montantConfirme?: number) {
   const r = await db.transaction(async (tx) => {
     const [p] = await tx.select().from(tPaiement).where(and(eq(tPaiement.organisationId, orgId), eq(tPaiement.id, paiementId))).for('update');
@@ -201,13 +204,21 @@ export async function confirmerPaiement(db: Db, orgId: string, paiementId: strin
     const fin = prolonger(ab!.fin, f.periodeMois ?? 1);
     await tx.update(tAbonnement).set({ statut: 'ACTIF', fin, updatedAt: new Date().toISOString() }).where(eq(tAbonnement.id, ab!.id));
     await tx.insert(journal).values({ organisationId: orgId, userId: p.auteur ?? 'paiement', action: 'UPDATE', entite: 'Abonnement', entiteId: ab!.id, details: { paiement: p.numero, facture: f.numero, fin } });
-    return { deja: false as const, abonnementId: ab!.id };
+    return { deja: false as const, abonnementId: ab!.id, paiement: p!, facture: f! };
   });
-  if (r.abonnementId) {
+  if (r.abonnementId && 'facture' in r && r.facture && r.paiement) {
     await synchroniser(db, orgId, r.abonnementId);
     const c = await contexteAbonnement(db, orgId, r.abonnementId);
-    await messageAuto(db, orgId, 'PAIEMENT', c.client, c.produit.id, `Paiement reçu · ${c.produit.nom}`,
-      `Bonjour,\n\nNous avons bien reçu votre paiement. Votre abonnement ${c.produit.nom} (formule ${c.formule.nom}) pour « ${c.ab.etablissement} » est actif jusqu'au ${dateFr(c.ab.fin)}.\n\nVos factures : ${reglages.CONSOLE_PUBLIC_URL}/compte\n\nMerci de votre confiance,\nL'équipe IBTech`);
+    const { paiement: p, facture: f } = r;
+    // La facture PDF part en pièce jointe ; si sa génération échoue, l'e-mail part quand même avec le lien
+    const pdf = await facturePdf(db, orgId, f.id).catch(() => null);
+    const adresse = c.produit.adresse ? (() => { const u = new URL(c.produit.adresse!); return `${u.protocol}//${c.ab.slug}.${u.host}`; })() : null;
+    await messageAuto(db, orgId, 'PAIEMENT', c.client, c.produit.id, `Paiement reçu · ${c.produit.nom} · facture ${f.numero}`,
+      `Bonjour,\n\nNous avons bien reçu votre paiement. Merci !\n\n` +
+      `Facture : ${f.numero}${pdf ? ' (en pièce jointe)' : ''}\nObjet : ${f.objet}\nMontant payé : ${fcfa(p.montant)}\nMode de paiement : ${METHODES[p.methode] ?? p.methode}${p.reference ? `\nRéférence : ${p.reference}` : ''}\nDate : ${dateFr(jourDouala())}\n\n` +
+      `Votre abonnement ${c.produit.nom} (formule ${c.formule.nom}) pour « ${c.ab.etablissement} » est actif jusqu'au ${dateFr(c.ab.fin)}.\n\n` +
+      `Vos factures et votre abonnement : ${adresse ? `${adresse}/abonnement` : `${reglages.CONSOLE_PUBLIC_URL}/compte`}\n\nMerci de votre confiance,\nL'équipe IBTech`,
+      undefined, pdf ? [{ nom: `${f.numero}.pdf`, contenu: pdf }] : undefined);
   }
   return r;
 }
@@ -248,12 +259,12 @@ export async function passerEcheances(db: Db, orgId: string, jour = jourDouala()
  * Message automatique au client (e-mail si possible), tracé dans Communications.
  * `cle` évite les doublons (même rappel, même échéance) : rien n'est envoyé si un message porte déjà cette clé.
  */
-export async function messageAuto(db: Db, orgId: string, type: 'BIENVENUE' | 'RAPPEL_ECHEANCE' | 'PAIEMENT' | 'SUSPENSION', client: typeof tClient.$inferSelect, produitId: string | null, objet: string, corps: string, cle?: string) {
+export async function messageAuto(db: Db, orgId: string, type: 'BIENVENUE' | 'RAPPEL_ECHEANCE' | 'PAIEMENT' | 'SUSPENSION', client: typeof tClient.$inferSelect, produitId: string | null, objet: string, corps: string, cle?: string, pieces?: PieceJointe[]) {
   if (cle) {
     const [deja] = await db.select({ id: tCommunication.id }).from(tCommunication).where(and(eq(tCommunication.organisationId, orgId), eq(tCommunication.clientId, client.id), sql`${tCommunication.auteur} = ${`auto:${cle}`}`));
     if (deja) return false;
   }
-  const res = client.email ? await envoyerMessage({ canal: 'EMAIL', destinataires: [{ nom: client.contact ?? client.nom, email: client.email, telephone: client.telephone }], objet, corps }) : { envoyes: 0, echecs: 0, liens: [] };
+  const res = client.email ? await envoyerMessage({ canal: 'EMAIL', destinataires: [{ nom: client.contact ?? client.nom, email: client.email, telephone: client.telephone }], objet, corps, pieces }) : { envoyes: 0, echecs: 0, liens: [] };
   await db.insert(tCommunication).values({
     organisationId: orgId, createdBy: 'console', objet, canal: 'EMAIL', cible: 'CLIENT', clientId: client.id, produitId, corps, automatique: type,
     statut: res.envoyes ? 'ENVOYE' : client.email ? 'ECHEC' : 'BROUILLON', envoyeLe: res.envoyes ? new Date().toISOString() : null, destinataires: res.envoyes, auteur: cle ? `auto:${cle}` : 'auto',

@@ -3,6 +3,7 @@
  *   GET  /catalogue · GET /catalogue/:code   produits, formules et licences (vitrines des produits, page d'accueil)
  *   POST /demandes                           démo, achat de licence, sur-mesure, contact (depuis les vitrines)
  *   /assistance/…                            tickets des structures, envoyés par leur application (clé du produit)
+ *   /connecteur/etat?structure=…             état de l'abonnement, lu par les applications connectées (clé du produit)
  *   POST /paiements/notchpay                 notifications NotchPay (signature vérifiée, statut relu chez l'opérateur)
  * Les vitrines sont sur d'autres sous-domaines de ibtech.click : CORS ouvert à *.ibtech.click pour ces routes.
  */
@@ -22,6 +23,7 @@ import { paiementDepuisNotification, verifierPaiement } from '../console/paiemen
 import { HttpError } from '../lib/http.js';
 import { timingSafeEqual } from 'node:crypto';
 import { produitsRouter } from '../console/assistance.js';
+import { connecteurRouter } from '../console/connecteur.js';
 import { cleTaches } from '../console/reglages.js';
 
 const ORIGINES = /^https:\/\/([a-z0-9-]+\.)*ibtech\.click$|^http:\/\/localhost(:\d+)?$/;
@@ -38,6 +40,8 @@ export function publicRouter(db: Db) {
   });
   // Tickets d'assistance envoyés par les applications (serveur à serveur, clé du produit)
   r.use('/assistance', produitsRouter(db));
+  // État de l'abonnement lu par les applications connectées (clé du produit)
+  r.use('/connecteur', connecteurRouter(db));
   r.use(['/catalogue', '/demandes'], cors({ origin: (o, cb) => cb(null, !o || ORIGINES.test(o)), methods: ['GET', 'POST'], maxAge: 86400 }));
 
   r.get('/catalogue', async (_req, res) => {

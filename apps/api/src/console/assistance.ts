@@ -30,7 +30,7 @@ const maintenant = () => new Date().toISOString();
 const texte = z.string().trim().min(1).max(8000);
 
 /** Vérifie la clé d'un produit : `Authorization: Bearer <clé>` et `X-Produit: <code>`. */
-function produitAppelant(req: Request): string {
+export function produitAppelant(req: Request): string {
   const code = String(req.get('x-produit') ?? '').toLowerCase();
   const attendu = /^[a-z0-9-]{2,40}$/.test(code) ? cleProduit(code) : null;
   const recu = (req.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
@@ -40,10 +40,10 @@ function produitAppelant(req: Request): string {
   return code;
 }
 
-/** Ticket vu par le client : sans notes internes ni champs de gestion. */
+/** Ticket vu par le client : sans notes internes ni champs de gestion (l'adresse de l'auteur permet aux applications grand public de ne montrer à chacun que ses tickets). */
 const pourClient = (t: typeof tTicket.$inferSelect) => ({
   id: t.id, numero: t.numero, objet: t.objet, description: t.description, priorite: t.priorite, statut: t.statut,
-  auteur: t.auteur, createdAt: t.createdAt, dernierMessage: t.dernierMessage, enAttenteDeVous: t.statut === 'ATTENTE_CLIENT',
+  auteur: t.auteur, auteurEmail: t.auteurEmail, createdAt: t.createdAt, dernierMessage: t.dernierMessage, enAttenteDeVous: t.statut === 'ATTENTE_CLIENT',
 });
 
 async function fil(db: Db, ticketId: string, avecInternes: boolean) {

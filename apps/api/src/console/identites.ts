@@ -29,7 +29,8 @@ export interface ApiIbkeys {
   /** Crée un compte (identifiant = e-mail), sans mot de passe : la personne le définit via l'e-mail d'IBKeys. */
   creerCompte(c: { email: string; prenom?: string | null; nom?: string | null }): Promise<Compte>;
   /** Envoie l'e-mail IBKeys « vérifier l'adresse et définir le mot de passe » (lien valable `duree` secondes). */
-  envoyerDefinitionMotDePasse(userId: string, retour: { clientId: string; url: string }, duree?: number): Promise<void>;
+  /** E-mail d'activation : adresse, mot de passe et, si doubleAuth, liaison d'IBAuth (code à 6 chiffres). */
+  envoyerDefinitionMotDePasse(userId: string, retour: { clientId: string; url: string; doubleAuth?: boolean }, duree?: number): Promise<void>;
   evenements(filtre: { clientId?: string; userId?: string; type?: 'LOGIN' | 'LOGIN_ERROR'; max?: number }): Promise<{ date: string; type: string; application: string | null; compte: string | null; ip: string | null; erreur: string | null }[]>;
 }
 
@@ -149,7 +150,7 @@ export function apiIbkeys(opts: { issuer: string; clientId: string; secret: stri
     },
     async envoyerDefinitionMotDePasse(userId, retour, duree = 72 * 3600) {
       const q = new URLSearchParams({ client_id: retour.clientId, redirect_uri: retour.url, lifespan: String(duree) });
-      await appel(`/users/${encodeURIComponent(userId)}/execute-actions-email?${q}`, { method: 'PUT', body: JSON.stringify(['VERIFY_EMAIL', 'UPDATE_PASSWORD']) });
+      await appel(`/users/${encodeURIComponent(userId)}/execute-actions-email?${q}`, { method: 'PUT', body: JSON.stringify(['VERIFY_EMAIL', 'UPDATE_PASSWORD', ...(retour.doubleAuth ? ['CONFIGURE_TOTP'] : [])]) });
     },
     async evenements({ clientId, userId, type, max = 50 }) {
       const q = new URLSearchParams({ max: String(Math.min(max, 200)) });

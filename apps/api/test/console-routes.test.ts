@@ -21,7 +21,7 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
   let app: import('express').Express;
   let pg2: pg.Pool;
   const appels: Appel[] = [];
-  const envois: { canal: string; destinataires: unknown[]; objet: string }[] = [];
+  const envois: { canal: string; destinataires: unknown[]; objet: string; corps?: string; pieces?: { nom: string; contenu: Buffer }[] }[] = [];
   let produitEnPanne = false;
   let statutOperateur: 'EN_ATTENTE' | 'REUSSI' = 'EN_ATTENTE';
   let derniereReference = '';
@@ -68,7 +68,7 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
       async modifierMembre(_p, slug, id, m) { const x = membres[slug]!.find((y) => y.id === id)!; Object.assign(x, m); return x; },
     });
     const { definirExpediteur } = await import('../src/console/messages.js');
-    definirExpediteur(async (e) => { envois.push({ canal: e.canal, destinataires: e.destinataires, objet: e.objet }); return e.canal === 'EMAIL' ? { envoyes: e.destinataires.filter((d) => d.email).length, echecs: e.destinataires.filter((d) => !d.email).length, liens: [] } : { envoyes: 0, echecs: 0, liens: e.destinataires.map((d) => ({ nom: String(d.nom), lien: `https://wa.me/237${String(d.telephone).replace(/\D/g, '').slice(-9)}` })) }; });
+    definirExpediteur(async (e) => { envois.push({ canal: e.canal, destinataires: e.destinataires, objet: e.objet, corps: e.corps, pieces: e.pieces }); return e.canal === 'EMAIL' ? { envoyes: e.destinataires.filter((d) => d.email).length, echecs: e.destinataires.filter((d) => !d.email).length, liens: [] } : { envoyes: 0, echecs: 0, liens: e.destinataires.map((d) => ({ nom: String(d.nom), lien: `https://wa.me/237${String(d.telephone).replace(/\D/g, '').slice(-9)}` })) }; });
     const { configurerFournisseur } = await import('../src/payments/index.js');
     configurerFournisseur({ nom: 'test', async demander(d) { derniereReference = d.reference; return { referenceExterne: `ext-${d.reference}`, statut: 'EN_ATTENTE' }; }, async statut() { return { statut: statutOperateur, montant: 1_000_000 }; }, signatureValide: () => true });
     const { definirIbkeys } = await import('../src/console/identites.js');
@@ -84,7 +84,7 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
       async deconnecter(u) { ibkeysActions.push(`logout:${u}`); },
       async motDePasseProvisoire() { return 'Provisoire42'; },
       async creerCompte(c) { ibkeysActions.push(`creer:${c.email}`); return { id: `u-${c.email.split('@')[0]}`, identifiant: c.email, email: c.email, nom: c.prenom ?? c.email, actif: true, emailVerifie: false, creeLe: null, lien: 'l' }; },
-      async envoyerDefinitionMotDePasse(u, r) { ibkeysActions.push(`mdp:${u}:${r.clientId}`); },
+      async envoyerDefinitionMotDePasse(u, r) { ibkeysActions.push(`mdp:${u}:${r.clientId}${r.doubleAuth ? ":2fa" : ""}`); },
       async evenements() { return [{ date: '2026-12-14T09:00:00Z', type: 'LOGIN', application: 'ibschool', compte: 'paul', ip: '1.2.3.4', erreur: null }]; },
     });
     const { createApp } = await import('../src/app.js');
@@ -93,11 +93,11 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
   afterAll(async () => { await pool?.end(); });
   beforeEach(() => { produitEnPanne = false; });
 
-  it('publie le catalogue (12 produits, 3 formules) et ouvre CORS aux vitrines', async () => {
+  it('publie le catalogue (11 produits, 3 formules) et ouvre CORS aux vitrines', async () => {
     const r = await request(app).get('/api/public/catalogue').set('Origin', 'https://hotel.ibtech.click');
     expect(r.status).toBe(200);
     expect(r.headers['access-control-allow-origin']).toBe('https://hotel.ibtech.click');
-    expect(r.body).toHaveLength(12);
+    expect(r.body).toHaveLength(11);
     const school = (await request(app).get('/api/public/catalogue/ibschool')).body;
     expect(school.formules.map((f: { code: string }) => f.code)).toEqual(['ESSENTIEL', 'PRO', 'ENTREPRISE']);
     expect(school).toMatchObject({ licence: 1_500_000, essaiJours: 30 });
@@ -146,8 +146,8 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
     expect(v.body).toMatchObject({ statut: 'VALIDEE', adresse: 'https://college-bonamoussadi.school.ibtech.click', nouveauCompte: false });
     const creer = appels.filter((x) => x.m === 'creer').at(-1)!;
     expect(creer.corps).toMatchObject({ slug: 'college-bonamoussadi', responsable: { userId: 'u-paul', email: users.paul!.email }, abonnement: { statut: 'ESSAI', formule: 'PRO', utilisateursMax: 15 } });
-    expect(ibkeysActions).toContain('mdp:u-paul:ibconsole'); // e-mail non vérifié : lien pour définir le mot de passe
-    expect(envois.some((e) => e.objet === 'Votre essai de IBSchool est validé')).toBe(true);
+    expect(ibkeysActions).toContain('mdp:u-paul:ibschool:2fa'); // e-mail non vérifié : lien pour définir le mot de passe
+    expect(envois.some((e) => e.objet === 'Votre essai d’IBSchool est validé')).toBe(true);
     expect((await request(app).post(`/api/cs/essais/${id}/valider`).set(h('ibrahim', true))).status).toBe(409); // une seule fois
     ids.ab = v.body.abonnementId;
     ids.client = v.body.clientId;
@@ -159,7 +159,9 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
     const v2 = await request(app).post(`/api/cs/essais/${id2}/valider`).set(h('ibrahim', true));
     expect(v2.status, JSON.stringify(v2.body)).toBe(200);
     expect(v2.body.nouveauCompte).toBe(true);
-    expect(ibkeysActions).toEqual(expect.arrayContaining(['creer:awa@clinique-lac.cm', 'mdp:u-awa:ibconsole']));
+    expect(ibkeysActions).toEqual(expect.arrayContaining(['creer:awa@clinique-lac.cm', 'mdp:u-awa:ibsante:2fa']));
+    expect(envois.find((e) => e.objet === 'Votre essai d’IBSanté est validé')?.corps).toContain('https://clinique-du-lac.sante.ibtech.click/gestion');
+    expect(envois.find((e) => e.objet === 'Votre essai d’IBSanté est validé')?.corps).toContain('https://ibauth.ibtech.click');
 
     // Refus motivé : la personne est prévenue, l'adresse redevient libre
     const r3 = await request(app).post('/api/public/essais').send({ ...corps, etablissement: 'Faux', slug: 'faux-college', nom: 'Robot Humain', email: 'robot@x.cm' });
@@ -181,7 +183,7 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
     const moi = (await request(app).get('/api/compte').set(h('paul'))).body;
     expect(moi.clients).toHaveLength(1);
     expect(moi.abonnements[0]).toMatchObject({ produit: 'IBSchool', formule: 'Pro', statut: 'ESSAI' });
-    expect(moi.catalogue).toHaveLength(12);
+    expect(moi.catalogue).toHaveLength(11);
     expect((await request(app).get('/api/compte').set(h('eve'))).body.abonnements).toHaveLength(0);
     expect((await request(app).post(`/api/compte/abonnements/${ids.ab}/renouveler`).set(h('eve')).send({ cycle: 'MENSUEL' })).status).toBe(404);
   });
@@ -216,7 +218,12 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
     expect(appels.filter((x) => x.m === 'maj').at(-1)!.corps).toMatchObject({ statut: 'ACTIF' });
     const pdf = await request(app).get(`/api/compte/factures/${f.body.id}/pdf`).set(h('paul')).buffer(true).parse((res, cb) => { const b: Buffer[] = []; res.on('data', (c: Buffer) => b.push(c)); res.on('end', () => cb(null, Buffer.concat(b))); });
     expect((pdf.body as Buffer).subarray(0, 4).toString()).toBe('%PDF');
-    expect(envois.some((e) => e.objet.startsWith('Paiement reçu'))).toBe(true);
+    const recu = envois.find((e) => e.objet.startsWith('Paiement reçu'))!;
+    expect(recu.objet).toContain('facture FAC-');
+    expect(recu.corps).toContain('Montant payé : 350 000 FCFA');
+    expect(recu.corps).toContain('Mode de paiement : MTN Mobile Money');
+    expect(recu.pieces?.[0]?.nom).toMatch(/^FAC-.*\.pdf$/);
+    expect(recu.pieces?.[0]?.contenu.subarray(0, 4).toString()).toBe('%PDF');
   });
 
   it('donne au personnel IBTech le tableau de bord et les actions commerciales', async () => {
@@ -370,7 +377,8 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
   it('montre et pilote IBKeys par application et par entreprise', async () => {
     const apps = (await request(app).get('/api/cs/identites/applications').set(h('ibrahim', true))).body;
     expect(apps.find((a: { clientId: string }) => a.clientId === 'ibschool').produit).toMatchObject({ nom: 'IBSchool', abonnements: 1 });
-    expect(apps.find((a: { clientId: string }) => a.clientId === 'massa').produit).toBeNull();
+    // Massa est désormais une application connectée du catalogue : rattachée à son produit
+    expect(apps.find((a: { clientId: string }) => a.clientId === 'massa').produit?.code).toBe('massa');
     const detail = (await request(app).get('/api/cs/identites/applications/ibschool').set(h('ibrahim', true))).body;
     expect(detail.comptes[0]).toMatchObject({ identifiant: 'paul', roles: ['DIRECTION'] });
     const vue = (await request(app).get(`/api/cs/identites/abonnements/${ids.ab}`).set(h('ibrahim', true))).body;
@@ -396,7 +404,8 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
   });
   it('rattache une structure existante sans la recréer', async () => {
     const formules = (await request(app).get('/api/e/Formule?pageSize=100').set(h('ibrahim', true))).body.data as { id: string; code: string; produitId: string }[];
-    const entreprise = formules.find((f) => f.code === 'ENTREPRISE')!;
+    const ibschool = ((await request(app).get('/api/e/Produit?pageSize=100').set(h('ibrahim', true))).body.data as { id: string; code: string }[]).find((p) => p.code === 'ibschool')!;
+    const entreprise = formules.find((f) => f.code === 'ENTREPRISE' && f.produitId === ibschool.id)!;
     // Rattacher une structure qui existe déjà dans le produit : pas de création, l'abonnement est poussé
     const avant = appels.filter((x) => x.m === 'creer').length;
     const demo = await request(app).post('/api/e/Client').set(h('ibrahim', true)).send({ nom: 'IBTech (démonstration)', type: 'AUTRE' });
@@ -406,5 +415,44 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
     expect(appels.filter((x) => x.m === 'creer').length).toBe(avant);
     expect(appels.at(-1)).toMatchObject({ m: 'maj', slug: 'demo-ibtech', corps: { statut: 'ACTIF', formule: 'ENTREPRISE' } });
     expect((await request(app).post('/api/cs/abonnements').set(h('ibrahim', true)).send({ clientId: demo.body.id, formuleId: entreprise.id, etablissement: 'X', slug: 'autre-x' })).status).toBe(400);
+  });
+  it('tient l’abonnement des applications connectées et le leur transmet', async () => {
+    await request(app).get('/api/public/catalogue').expect(200);
+    const prods = (await request(app).get('/api/e/Produit?pageSize=100').set(h('ibrahim', true))).body.data as { id: string; code: string; statut: string; apiUrl: string | null }[];
+    const trans = prods.find((p) => p.code === 'ibtrans')!;
+    expect(trans).toMatchObject({ statut: 'PRIVE', apiUrl: null });
+    expect(prods.filter((p) => p.statut === 'PRIVE')).toHaveLength(10);
+    expect(prods.find((p) => p.code === 'ibagri')?.apiUrl).toBe('https://agri-demo-rr4c.onrender.com'); // protocole complet, comme les 11 produits
+    expect(((await request(app).get('/api/public/catalogue')).body as { code: string }[]).some((p) => p.code === 'ibtrans')).toBe(false);
+    // Clé de liaison : Direction seulement, journalisée, identique à celle attendue par l'assistance
+    expect((await request(app).get(`/api/cs/produits/${trans.id}/liaison`).set(h('carla', true))).status).toBe(403);
+    const liaison = await request(app).get(`/api/cs/produits/${trans.id}/liaison`).set(h('ibrahim', true)).expect(200);
+    expect(liaison.headers['cache-control']).toBe('no-store');
+    expect(liaison.body.variables).toMatchObject({ CONSOLE_PRODUIT: 'ibtrans', CONSOLE_URL: expect.any(String) });
+    expect(liaison.body.variables.CONSOLE_CLE).toMatch(/^[0-9a-f]{64}$/);
+    const etatInconnu = await request(app).get('/api/public/connecteur/etat?structure=inconnue').set({ Authorization: `Bearer ${liaison.body.variables.CONSOLE_CLE}`, 'X-Produit': 'ibtrans' });
+    expect(etatInconnu.status).toBe(200);
+    expect((await request(app).get('/api/public/connecteur/etat?structure=inconnue').set({ Authorization: 'Bearer mauvaise', 'X-Produit': 'ibtrans' })).status).toBe(401);
+    const formules = (await request(app).get('/api/e/Formule?pageSize=200').set(h('ibrahim', true))).body.data as { id: string; code: string; produitId: string }[];
+    const pro = formules.find((f) => f.produitId === trans.id && f.code === 'PRO')!;
+    const client = await request(app).post('/api/e/Client').set(h('ibrahim', true)).send({ nom: 'Agence Test Voyages', type: 'AUTRE' });
+    const avant = appels.length;
+    const ab = await request(app).post('/api/cs/abonnements').set(h('ibrahim', true)).send({ clientId: client.body.id, formuleId: pro.id, etablissement: 'Agence Test Voyages', slug: 'agence-test', statut: 'ESSAI', cycle: 'MENSUEL', mois: 1, responsable: { email: 'resp@agence.cm', nom: 'Responsable' } });
+    expect(ab.status, JSON.stringify(ab.body)).toBe(201);
+    expect(appels.length).toBe(avant); // rien n'est créé dans l'application connectée
+    const { createHmac } = await import('node:crypto');
+    const cle = createHmac('sha256', process.env.CONSOLE_SECRET_MAITRE!).update('ibtech-plateforme:ibtrans').digest('hex');
+    const p = { Authorization: `Bearer ${cle}`, 'X-Produit': 'ibtrans' };
+    const etat = await request(app).get('/api/public/connecteur/etat?structure=agence-test').set(p);
+    expect(etat.status, JSON.stringify(etat.body)).toBe(200);
+    expect(etat.body).toMatchObject({ connu: true, statut: 'ESSAI', bloque: false, formule: 'Pro' });
+    expect(etat.body.alerte).toContain('Essai gratuit');
+    expect((await request(app).get('/api/public/connecteur/etat?structure=inconnue').set(p)).body).toMatchObject({ connu: false, bloque: false });
+    expect((await request(app).get('/api/public/connecteur/etat?structure=agence-test').set({ ...p, 'X-Produit': 'pressing' })).status).toBe(401);
+    // Suspendu : l'application passe en lecture seule
+    await pool.query("update abonnement set statut = 'ACTIF', fin = '2020-01-01' where id = $1", [ab.body.id]);
+    expect((await request(app).get('/api/public/connecteur/etat?structure=agence-test').set(p)).body).toMatchObject({ statut: 'SUSPENDU', bloque: true });
+    // Pas d'essai en ligne pour une application privée
+    expect((await request(app).post('/api/public/essais').send({ produit: 'ibtrans', formule: 'PRO', etablissement: 'X', slug: 'x-voyages', typeStructure: 'Agence', ville: 'Douala', nom: 'X', email: 'x@x.cm', telephone: '+237690000000', conditions: true })).status).not.toBe(201);
   });
 });

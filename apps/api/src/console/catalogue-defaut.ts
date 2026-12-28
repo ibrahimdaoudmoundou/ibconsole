@@ -374,36 +374,363 @@ export const CATALOGUE_DEFAUT = [
       }
     ]
   },
+  /* Applications connectées (sans API plateforme) : privées, la Console tient abonnements, paiements et assistance. */
   {
-    "code": "ibpressing",
-    "nom": "IBPressing",
-    "secteur": "Pressings et blanchisseries",
-    "accroche": "Commandes, suivi pièce par pièce, caisse, équipe, WhatsApp et site du pressing.",
-    "adresse": "https://pressing.ibtech.click",
-    "apiUrl": "https://pressing-demo.onrender.com",
-    "ordre": 12,
-    "prixLicence": 800000,
-    "maintenanceAnnuelle": 160000,
+    "code": "ibtrans",
+    "nom": "IBTrans",
+    "secteur": "Transport et agences de voyage",
+    "accroche": "Billetterie, guichets, embarquement et colis des agences de voyage.",
+    "adresse": "https://trans.ibtech.click",
+    "apiUrl": null,
+    "statut": "PRIVE",
+    "multiStructure": false,
+    "ordre": 20,
+    "prixLicence": 0,
+    "maintenanceAnnuelle": 0,
     "formules": [
       {
         "code": "ESSENTIEL",
         "nom": "Essentiel",
-        "prixMensuel": 10000,
-        "prixAnnuel": 100000,
-        "utilisateursMax": 3
+        "prixMensuel": 15000,
+        "prixAnnuel": 150000,
+        "utilisateursMax": 5
       },
       {
         "code": "PRO",
         "nom": "Pro",
-        "prixMensuel": 20000,
-        "prixAnnuel": 200000,
-        "utilisateursMax": 10
+        "prixMensuel": 35000,
+        "prixAnnuel": 350000,
+        "utilisateursMax": 15
       },
       {
         "code": "ENTREPRISE",
         "nom": "Entreprise",
-        "prixMensuel": 40000,
-        "prixAnnuel": 400000,
+        "prixMensuel": 75000,
+        "prixAnnuel": 750000,
+        "utilisateursMax": null
+      }
+    ]
+  },
+{
+    "code": "pressing",
+    "nom": "IBPressing",
+    "secteur": "Pressings et blanchisseries",
+    "accroche": "Dépôts, tickets, retraits et WhatsApp pour les pressings multi-boutiques.",
+    "adresse": "https://massco.ibtech.click",
+    "apiUrl": "https://pressing-demo.onrender.com",
+    "statut": "PRIVE",
+    "multiStructure": false,
+    "ordre": 21,
+    "prixLicence": 0,
+    "maintenanceAnnuelle": 0,
+    "formules": [
+      {
+        "code": "ESSENTIEL",
+        "nom": "Essentiel",
+        "prixMensuel": 15000,
+        "prixAnnuel": 150000,
+        "utilisateursMax": 5
+      },
+      {
+        "code": "PRO",
+        "nom": "Pro",
+        "prixMensuel": 35000,
+        "prixAnnuel": 350000,
+        "utilisateursMax": 15
+      },
+      {
+        "code": "ENTREPRISE",
+        "nom": "Entreprise",
+        "prixMensuel": 75000,
+        "prixAnnuel": 750000,
+        "utilisateursMax": null
+      }
+    ]
+  },
+{
+    "code": "ibagri",
+    "nom": "Plateforme agricole",
+    "secteur": "Agriculture",
+    "accroche": "Vitrine de l'exploitation et gestion de terrain (parcelles, récoltes, ventes).",
+    "adresse": "https://agri.ibtech.click",
+    "apiUrl": "https://agri-demo-rr4c.onrender.com",
+    "statut": "PRIVE",
+    "multiStructure": false,
+    "ordre": 22,
+    "prixLicence": 0,
+    "maintenanceAnnuelle": 0,
+    "formules": [
+      {
+        "code": "ESSENTIEL",
+        "nom": "Essentiel",
+        "prixMensuel": 15000,
+        "prixAnnuel": 150000,
+        "utilisateursMax": 5
+      },
+      {
+        "code": "PRO",
+        "nom": "Pro",
+        "prixMensuel": 35000,
+        "prixAnnuel": 350000,
+        "utilisateursMax": 15
+      },
+      {
+        "code": "ENTREPRISE",
+        "nom": "Entreprise",
+        "prixMensuel": 75000,
+        "prixAnnuel": 750000,
+        "utilisateursMax": null
+      }
+    ]
+  },
+{
+    "code": "ibassets",
+    "nom": "IBAssets",
+    "secteur": "Gestion de parc",
+    "accroche": "Inventaire et suivi du parc informatique et du matériel.",
+    "adresse": "https://assets.ibtech.click",
+    "apiUrl": null,
+    "statut": "PRIVE",
+    "multiStructure": false,
+    "ordre": 23,
+    "prixLicence": 0,
+    "maintenanceAnnuelle": 0,
+    "formules": [
+      {
+        "code": "ESSENTIEL",
+        "nom": "Essentiel",
+        "prixMensuel": 15000,
+        "prixAnnuel": 150000,
+        "utilisateursMax": 5
+      },
+      {
+        "code": "PRO",
+        "nom": "Pro",
+        "prixMensuel": 35000,
+        "prixAnnuel": 350000,
+        "utilisateursMax": 15
+      },
+      {
+        "code": "ENTREPRISE",
+        "nom": "Entreprise",
+        "prixMensuel": 75000,
+        "prixAnnuel": 750000,
+        "utilisateursMax": null
+      }
+    ]
+  },
+{
+    "code": "delegation-postes",
+    "nom": "Portail des Délégations des Postes et Télécommunications",
+    "secteur": "Administration",
+    "accroche": "Portail des Délégations régionales des Postes et Télécommunications.",
+    "adresse": "https://delegation.ibtech.click",
+    "apiUrl": null,
+    "statut": "PRIVE",
+    "multiStructure": false,
+    "ordre": 24,
+    "prixLicence": 0,
+    "maintenanceAnnuelle": 0,
+    "formules": [
+      {
+        "code": "ESSENTIEL",
+        "nom": "Essentiel",
+        "prixMensuel": 15000,
+        "prixAnnuel": 150000,
+        "utilisateursMax": 5
+      },
+      {
+        "code": "PRO",
+        "nom": "Pro",
+        "prixMensuel": 35000,
+        "prixAnnuel": 350000,
+        "utilisateursMax": 15
+      },
+      {
+        "code": "ENTREPRISE",
+        "nom": "Entreprise",
+        "prixMensuel": 75000,
+        "prixAnnuel": 750000,
+        "utilisateursMax": null
+      }
+    ]
+  },
+{
+    "code": "maison-du-leader",
+    "nom": "Maison du Leader",
+    "secteur": "Églises",
+    "accroche": "Application de la Maison du Leader (Station Ndoumbi).",
+    "adresse": "https://maison-du-leader.ibtech.click",
+    "apiUrl": null,
+    "statut": "PRIVE",
+    "multiStructure": false,
+    "ordre": 25,
+    "prixLicence": 0,
+    "maintenanceAnnuelle": 0,
+    "formules": [
+      {
+        "code": "ESSENTIEL",
+        "nom": "Essentiel",
+        "prixMensuel": 15000,
+        "prixAnnuel": 150000,
+        "utilisateursMax": 5
+      },
+      {
+        "code": "PRO",
+        "nom": "Pro",
+        "prixMensuel": 35000,
+        "prixAnnuel": 350000,
+        "utilisateursMax": 15
+      },
+      {
+        "code": "ENTREPRISE",
+        "nom": "Entreprise",
+        "prixMensuel": 75000,
+        "prixAnnuel": 750000,
+        "utilisateursMax": null
+      }
+    ]
+  },
+{
+    "code": "cmci-ngaoundere",
+    "nom": "CMCI Ngaoundéré",
+    "secteur": "Églises",
+    "accroche": "Application de la CMCI Ngaoundéré.",
+    "adresse": "https://cmcingaoundere.ibtech.click",
+    "apiUrl": null,
+    "statut": "PRIVE",
+    "multiStructure": false,
+    "ordre": 26,
+    "prixLicence": 0,
+    "maintenanceAnnuelle": 0,
+    "formules": [
+      {
+        "code": "ESSENTIEL",
+        "nom": "Essentiel",
+        "prixMensuel": 15000,
+        "prixAnnuel": 150000,
+        "utilisateursMax": 5
+      },
+      {
+        "code": "PRO",
+        "nom": "Pro",
+        "prixMensuel": 35000,
+        "prixAnnuel": 350000,
+        "utilisateursMax": 15
+      },
+      {
+        "code": "ENTREPRISE",
+        "nom": "Entreprise",
+        "prixMensuel": 75000,
+        "prixAnnuel": 750000,
+        "utilisateursMax": null
+      }
+    ]
+  },
+{
+    "code": "massa",
+    "nom": "Massa Construction",
+    "secteur": "BTP",
+    "accroche": "Site et outils de Massa Construction.",
+    "adresse": "https://massa.ibtech.click",
+    "apiUrl": null,
+    "statut": "PRIVE",
+    "multiStructure": false,
+    "ordre": 27,
+    "prixLicence": 0,
+    "maintenanceAnnuelle": 0,
+    "formules": [
+      {
+        "code": "ESSENTIEL",
+        "nom": "Essentiel",
+        "prixMensuel": 15000,
+        "prixAnnuel": 150000,
+        "utilisateursMax": 5
+      },
+      {
+        "code": "PRO",
+        "nom": "Pro",
+        "prixMensuel": 35000,
+        "prixAnnuel": 350000,
+        "utilisateursMax": 15
+      },
+      {
+        "code": "ENTREPRISE",
+        "nom": "Entreprise",
+        "prixMensuel": 75000,
+        "prixAnnuel": 750000,
+        "utilisateursMax": null
+      }
+    ]
+  },
+{
+    "code": "dailylife",
+    "nom": "DailyLife",
+    "secteur": "Vie quotidienne",
+    "accroche": "Application DailyLife.",
+    "adresse": "https://dailylife.ibtech.click",
+    "apiUrl": null,
+    "statut": "PRIVE",
+    "multiStructure": false,
+    "ordre": 28,
+    "prixLicence": 0,
+    "maintenanceAnnuelle": 0,
+    "formules": [
+      {
+        "code": "ESSENTIEL",
+        "nom": "Essentiel",
+        "prixMensuel": 15000,
+        "prixAnnuel": 150000,
+        "utilisateursMax": 5
+      },
+      {
+        "code": "PRO",
+        "nom": "Pro",
+        "prixMensuel": 35000,
+        "prixAnnuel": 350000,
+        "utilisateursMax": 15
+      },
+      {
+        "code": "ENTREPRISE",
+        "nom": "Entreprise",
+        "prixMensuel": 75000,
+        "prixAnnuel": 750000,
+        "utilisateursMax": null
+      }
+    ]
+  },
+{
+    "code": "sans-filtre",
+    "nom": "Sans Filtre",
+    "secteur": "Grand public",
+    "accroche": "Messages et votes anonymes pour les statuts WhatsApp.",
+    "adresse": null,
+    "apiUrl": null,
+    "statut": "PRIVE",
+    "multiStructure": false,
+    "ordre": 29,
+    "prixLicence": 0,
+    "maintenanceAnnuelle": 0,
+    "formules": [
+      {
+        "code": "ESSENTIEL",
+        "nom": "Essentiel",
+        "prixMensuel": 15000,
+        "prixAnnuel": 150000,
+        "utilisateursMax": 5
+      },
+      {
+        "code": "PRO",
+        "nom": "Pro",
+        "prixMensuel": 35000,
+        "prixAnnuel": 350000,
+        "utilisateursMax": 15
+      },
+      {
+        "code": "ENTREPRISE",
+        "nom": "Entreprise",
+        "prixMensuel": 75000,
+        "prixAnnuel": 750000,
         "utilisateursMax": null
       }
     ]

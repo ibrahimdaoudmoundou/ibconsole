@@ -29,7 +29,8 @@ function clientHttp(f: typeof fetch = fetch): ClientProduits {
   async function appel<T>(p: Cible, chemin: string, init: RequestInit = {}): Promise<T> {
     const cle = cleProduit(p.code);
     if (!cle) throw new ErreurProduit(503, 'Liaison avec les produits non configurée (CONSOLE_SECRET_MAITRE)');
-    if (!p.apiUrl) throw new ErreurProduit(503, `Adresse du service ${p.code} non renseignée`);
+    // Application connectée (sans API plateforme) : ses comptes se gèrent dans l'application et dans IBKeys
+    if (!p.apiUrl) throw new ErreurProduit(501, `${p.code} est une application connectée : ses comptes et sa structure se gèrent dans l'application elle-même (et dans IBKeys). La Console tient l'abonnement, les factures, les paiements et l'assistance.`);
     let r: Response;
     try {
       // Les produits sur offre gratuite peuvent dormir : jusqu'à ~60 s au réveil
@@ -42,8 +43,9 @@ function clientHttp(f: typeof fetch = fetch): ClientProduits {
     return b as T;
   }
   return {
-    async creerStructure(p, s) { return appel(p, '/organisations', { method: 'POST', body: JSON.stringify(s) }); },
-    async majAbonnement(p, slug, a) { await appel(p, `/organisations/${encodeURIComponent(slug)}/abonnement`, { method: 'PUT', body: JSON.stringify(a) }); },
+    // Application connectée : rien à créer chez elle, elle lit son abonnement auprès de la Console (/api/public/connecteur)
+    async creerStructure(p, s) { if (!p.apiUrl) return { cree: false }; return appel(p, '/organisations', { method: 'POST', body: JSON.stringify(s) }); },
+    async majAbonnement(p, slug, a) { if (!p.apiUrl) return; await appel(p, `/organisations/${encodeURIComponent(slug)}/abonnement`, { method: 'PUT', body: JSON.stringify(a) }); },
     async resume(p, slug) { return appel(p, `/organisations/${encodeURIComponent(slug)}`); },
     async majProfil(p, slug, profil) { return appel(p, `/organisations/${encodeURIComponent(slug)}/profil`, { method: 'PUT', body: JSON.stringify(profil) }); },
     async demonstration(p, slug) { return appel(p, `/organisations/${encodeURIComponent(slug)}/demonstration`, { method: 'POST', body: '{}' }); },

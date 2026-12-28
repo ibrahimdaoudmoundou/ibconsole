@@ -32,6 +32,7 @@ import { ErreurProduit, produits } from '../console/produits.js';
 import { assurerCatalogue, confirmerPaiement, contexteAbonnement, facturerRenouvellement, ficheClient, passerEcheances, synchroniser } from '../console/service.js';
 import { facturePdf } from '../console/facture-pdf.js';
 import { exigerIbkeys } from '../console/identites.js';
+import { cleProduit, reglages } from '../console/reglages.js';
 import { identitesRouter } from '../console/identites-routes.js';
 import { equipeRouter } from '../console/assistance.js';
 
@@ -97,6 +98,22 @@ export function customRouter(db: Db) {
     res.json({ ajoutes: await assurerCatalogue(db, req.org!.id) });
   });
 
+  /**
+   * Clé de liaison d'une application connectée (Direction seulement, chaque consultation est journalisée).
+   * Le gérant la copie lui-même dans les variables de l'hébergeur de l'application ; elle n'est jamais mise en cache.
+   */
+  r.get('/cs/produits/:id/liaison', async (req, res) => {
+    exiger(req, ['DIRECTION']);
+    const orgId = req.org!.id;
+    const [p] = await db.select().from(tProduit).where(and(eq(tProduit.organisationId, orgId), eq(tProduit.id, uuid(req.params.id))));
+    if (!p) throw new HttpError(404, 'Produit introuvable');
+    const cle = cleProduit(p.code);
+    if (!cle) throw new HttpError(503, 'Secret maître de la console non configuré');
+    await db.insert(journal).values({ organisationId: orgId, userId: req.user!.id, action: 'READ', entite: 'Produit', entiteId: p.id, details: { action: 'cle-liaison', par: req.user!.name || req.user!.email, produit: p.code } });
+    res.set('Cache-Control', 'no-store');
+    res.json({ produit: p.code, nom: p.nom, variables: { CONSOLE_URL: reglages.CONSOLE_PUBLIC_URL, CONSOLE_PRODUIT: p.code, CONSOLE_CLE: cle } });
+  });
+
   r.get('/cs/clients/:id', async (req, res) => res.json(await ficheClient(db, req.org!.id, uuid(req.params.id))));
 
   r.post('/cs/clients/:id/titulaire', async (req, res) => {
@@ -135,7 +152,9 @@ export function customRouter(db: Db) {
     const cible = { code: produit!.code, apiUrl: produit!.apiUrl };
     const abo = { statut: b.statut, fin, formule: formule.code, utilisateursMax: formule.utilisateursMax ?? null };
     const echec = (e: unknown) => { throw new HttpError(502, e instanceof Error ? e.message : String(e)); };
-    if (b.existante) {
+    if (!produit!.apiUrl) {
+      // Application connectée : la structure existe dans l'application ; la Console tient l'abonnement, l'application le lit
+    } else if (b.existante) {
       // Rattachement : la structure doit exister ; la console prend la main sur son abonnement
       await produits().resume(cible, b.slug).catch((e) => { throw new HttpError(e instanceof ErreurProduit && e.status === 404 ? 404 : 502, e instanceof ErreurProduit && e.status === 404 ? `Aucune structure « ${b.slug} » dans ${produit!.nom}` : String(e instanceof Error ? e.message : e)); });
       await produits().majAbonnement(cible, b.slug, abo).catch(echec);

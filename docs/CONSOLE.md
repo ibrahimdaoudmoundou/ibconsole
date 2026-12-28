@@ -36,11 +36,11 @@ Depuis la console : applications et rôles, comptes (activer, déconnecter, réi
 mot de passe provisoire affiché une fois), rôles par application, et pour chaque établissement la liste des membres
 avec l'état de leur compte IBKeys. Chaque écran a son lien direct vers la console IBKeys.
 
-## IBPressing (code `ibpressing`)
+## IBPressing (code `pressing`)
 Même contrat que les autres produits : `apps/api/src/console/produits.ts` appelle `https://pressing-demo.onrender.com/api/plateforme/…`
-(dépôt pressing-ludovic, `server/src/routes/console.ts`) et l'assistance arrive sur `/api/public/assistance` avec `X-Produit: ibpressing`.
-Côté IBPressing : `CONSOLE_CLE` = HMAC-SHA256(`CONSOLE_SECRET_MAITRE`, `ibtech-plateforme:ibpressing`) et, pour Massco (pressing principal),
-`TENANT_PRINCIPAL_ALIAS=massco`. Prix de départ à ajuster dans Catalogue → Formules.
+(dépôt pressing-ludovic, `server/src/routes/console.ts`) et l'assistance arrive sur `/api/public/assistance` avec `X-Produit: pressing`.
+Côté IBPressing : `CONSOLE_CLE` = HMAC-SHA256(`CONSOLE_SECRET_MAITRE`, `ibtech-plateforme:pressing`) et, pour Massco (pressing principal),
+`TENANT_PRINCIPAL_ALIAS=massco`. Application connectée (connecteur standard) qui expose aussi l'API plateforme : création de pressings, membres, profil, abonnement poussé.
 
 ## Variables d'environnement
 `DATABASE_URL`, `DATABASE_SCHEMA=ibconsole`, `IBKEYS_CLIENT_ID=ibconsole`, `CONSOLE_SECRET_MAITRE` (≥ 32 car.),

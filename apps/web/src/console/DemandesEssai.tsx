@@ -15,6 +15,7 @@ interface Demande {
   erreur: string | null; createdAt: string;
 }
 const SOUS: Record<string, string> = { ibschool: 'school', ibsante: 'sante', ibcommerce: 'commerce', ibhotel: 'hotel', ibimmo: 'immo', ibeglise: 'eglise', ibong: 'ong', ibcabinet: 'cabinet', iblogistique: 'logistique', ibprod: 'prod', ibcourrier: 'courrier' };
+const NOMS: Record<string, string> = { ibschool: 'IBSchool', ibsante: 'IBSanté', ibcommerce: 'IBCommerce', ibhotel: 'IBHotel', ibimmo: 'IBImmo', ibeglise: 'IBÉglise', ibong: 'IBONG', ibcabinet: 'IBCabinet', iblogistique: 'IBLogistique', ibprod: 'IBProd', ibcourrier: 'IBCourrier' };
 const adresse = (d: Demande) => `${d.slug}.${SOUS[d.produit] ?? d.produit}.ibtech.click`;
 
 export function DemandesEssai() {
@@ -52,7 +53,7 @@ function Carte({ d }: { d: Demande }) {
         <div className="min-w-0">
           <p className="text-xs text-ink-soft">{d.numero} · reçue le {dateHeure(d.createdAt)}</p>
           <h2 className="font-display text-xl text-navy-950">{d.etablissement}</h2>
-          <p className="text-sm"><span className="font-semibold">{d.produit.replace(/^ib/, 'IB')}</span> · formule {d.formule.toLowerCase()} · <span className="montant">{adresse(d)}</span></p>
+          <p className="text-sm"><span className="font-semibold">{NOMS[d.produit] ?? d.produit}</span> · formule {d.formule.toLowerCase()} · <span className="montant">{adresse(d)}</span></p>
         </div>
         <Tampon s={d.statut} />
       </div>

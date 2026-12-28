@@ -129,6 +129,7 @@ export const spec: ProductSpec = {
           "values": [
             "EN_LIGNE",
             "BIENTOT",
+            "PRIVE",
             "RETIRE"
           ],
           "required": true,
