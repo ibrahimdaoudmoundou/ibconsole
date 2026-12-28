@@ -40,10 +40,10 @@ export function produitAppelant(req: Request): string {
   return code;
 }
 
-/** Ticket vu par le client : sans notes internes ni champs de gestion. */
+/** Ticket vu par le client : sans notes internes ni champs de gestion (l'adresse de l'auteur permet aux applications grand public de ne montrer à chacun que ses tickets). */
 const pourClient = (t: typeof tTicket.$inferSelect) => ({
   id: t.id, numero: t.numero, objet: t.objet, description: t.description, priorite: t.priorite, statut: t.statut,
-  auteur: t.auteur, createdAt: t.createdAt, dernierMessage: t.dernierMessage, enAttenteDeVous: t.statut === 'ATTENTE_CLIENT',
+  auteur: t.auteur, auteurEmail: t.auteurEmail, createdAt: t.createdAt, dernierMessage: t.dernierMessage, enAttenteDeVous: t.statut === 'ATTENTE_CLIENT',
 });
 
 async function fil(db: Db, ticketId: string, avecInternes: boolean) {
