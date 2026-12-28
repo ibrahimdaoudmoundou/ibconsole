@@ -140,7 +140,7 @@ function LigneFacture({ f, clientId }: { f: Facture; clientId: string }) {
           </span>
         </td>
       </tr>
-      {ouvert && (
+      {ouvert && f.statut === 'EMISE' && (
         <tr><td colSpan={4} className="bg-pale px-2 py-3">
           <form className="flex flex-wrap items-end gap-2 text-sm" onSubmit={(e) => { e.preventDefault(); enc.mutate(undefined); }}>
             <label><span className="label">Mode</span><select className="input" value={methode} onChange={(e) => setMethode(e.target.value)}><option value="VIREMENT">Virement</option><option value="ESPECES">Espèces</option><option value="MTN_MOMO">MTN MoMo (hors ligne)</option><option value="ORANGE_MONEY">Orange Money (hors ligne)</option></select></label>
