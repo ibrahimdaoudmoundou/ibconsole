@@ -10,6 +10,7 @@ export { AccueilConsole as Accueil } from '../console/Catalogue';
 export const liens = [
   { to: '/#produits', label: 'Applications' },
   { to: '/#tarifs', label: 'Tarifs' },
+  { to: '/securite', label: 'Sécurité' },
   { to: '/docs', label: 'Documentation' },
   { to: '/demande', label: 'Contact' },
 ];
@@ -25,7 +26,7 @@ export const vitrine: ContenuVitrine = {
     { titre: 'Vos données restent', texte: 'Fin d’abonnement : lecture seule, jamais d’effacement.' },
   ],
   fonctions: [],
-  local: ['Montants en FCFA', 'MTN MoMo et Orange Money', 'Assistance WhatsApp', 'Hébergé et sauvegardé par IBTech'],
+  local: ['Montants en FCFA', 'MTN MoMo et Orange Money', 'Assistance WhatsApp', 'Conçu et maintenu par IBTech au Cameroun'],
   faq: [
     { q: 'Puis-je essayer avant de payer ?', r: 'Oui : chaque application s’essaie 30 jours gratuitement, sans moyen de paiement. Vous choisissez une formule à la fin de l’essai.' },
     { q: 'Que se passe-t-il si je ne paie pas à l’échéance ?', r: 'Vous gardez 7 jours de grâce. Ensuite l’application passe en lecture seule : vous consultez et exportez vos données, mais vous ne pouvez plus en ajouter tant que l’abonnement n’est pas renouvelé.' },

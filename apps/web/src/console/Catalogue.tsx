@@ -7,6 +7,7 @@ import { Link, useLocation } from 'react-router';
 import { ArrowRight, ExternalLink } from 'lucide-react';
 import { apiPublic } from '../lib/api';
 import { Section } from '../vitrine/Vitrine';
+import { SectionSecurite } from '../vitrine/Securite';
 import { vitrine } from '../custom/vitrine';
 import { Montant, nombre } from './commun';
 import type { ProduitCat } from './EspaceClient';
@@ -151,6 +152,8 @@ export function AccueilConsole() {
           ))}
         </ol>
       </Section>
+
+      <SectionSecurite />
 
       <Section titre="Questions fréquentes" fond="bg-surface border-t-2 border-navy-950">
         <div className="divide-y divide-regle border-y-2 border-navy-950">

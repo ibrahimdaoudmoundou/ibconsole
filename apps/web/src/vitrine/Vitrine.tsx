@@ -18,6 +18,7 @@ const vitrine = contenu.vitrine;
 const extra = contenu as { liens?: { to: string; label: string }[]; lienEssai?: string };
 const essai = () => extra.lienEssai ?? lienEssai();
 import { Markdown } from './Markdown';
+import { SectionSecurite } from './Securite';
 
 const fcfa = (n: number) => `${new Intl.NumberFormat('fr-FR').format(n).replace(/[  ]/g, ' ')} FCFA`;
 const connexion = '/?connexion=1';
@@ -72,15 +73,16 @@ export function VitrineShell() {
         <div className="mx-auto grid max-w-6xl gap-8 text-sm md:grid-cols-[2fr_1fr_1fr]">
           <div className="space-y-3">
             <Logo />
-            <p className="max-w-sm text-ink-soft">{spec.tagline} Une application IBTech, hébergée et maintenue au Cameroun.</p>
+            <p className="max-w-sm text-ink-soft">{spec.tagline} Une application IBTech, conçue et maintenue au Cameroun par IB GROUP SARL.</p>
           </div>
           <div className="space-y-2">
             <p className="font-semibold">{spec.name}</p>
-            {liens.slice(0, 3).map((l) => <Link key={l.to} to={l.to} className="block text-ink-soft hover:text-navy-950">{l.label}</Link>)}
+            {liens.slice(0, 4).map((l) => <Link key={l.to} to={l.to} className="block text-ink-soft hover:text-navy-950">{l.label}</Link>)}
           </div>
           <div className="space-y-2">
             <p className="font-semibold">IBTech</p>
             <Link to="/demande" className="block text-ink-soft hover:text-navy-950">Demander une démo</Link>
+            <Link to="/securite" className="block text-ink-soft hover:text-navy-950">Sécurité et conformité</Link>
             <a href={connexion} className="block text-ink-soft hover:text-navy-950">Se connecter</a>
             <a href="https://ibtech.click" className="block text-ink-soft hover:text-navy-950">ibtech.click</a>
           </div>
@@ -191,6 +193,8 @@ function AccueilProduit() {
           {vitrine.local.map((l) => <li key={l} className="flex gap-3 text-lg"><Check className="mt-1 size-5 shrink-0 text-teal-300" aria-hidden /><span className="text-white/90">{l}</span></li>)}
         </ul>
       </Section>
+
+      <SectionSecurite />
 
       <Offres />
 

@@ -21,6 +21,7 @@ import { publicRoutes } from './custom/public';
 import { SignatureIBTech } from './components/Signature';
 import { PortailShell } from './layout/PortailShell';
 import { Accueil, DemandePage, DocsPage, TarifsPage, VitrineShell } from './vitrine/Vitrine';
+import { SecuritePage } from './vitrine/Securite';
 import { useSession } from './lib/session';
 import { spec } from '@ibconsole/shared';
 
@@ -70,7 +71,7 @@ const chemin = window.location.pathname;
 // L'essai passe toujours par la demande validée par IBTech (liens des vitrines et des applications : /essai?produit=…)
 const versEssai = chemin === '/essai';
 if (versEssai) window.location.replace(`/p/essai${window.location.search}`);
-const PAGES_VITRINE = ['/decouvrir', '/tarifs', '/docs', '/demande'];
+const PAGES_VITRINE = ['/decouvrir', '/tarifs', '/securite', '/docs', '/demande'];
 const pageVitrine = PAGES_VITRINE.some((p) => chemin === p || chemin.startsWith(`${p}/`));
 const retourIbkeys = /[#&?](state|code|error)=/.test(window.location.hash + window.location.search);
 const vitrineALaRacine = chemin === '/' && !aUneSession() && !new URLSearchParams(window.location.search).has('connexion') && !retourIbkeys;
@@ -84,6 +85,7 @@ const routeurVitrine = () => createBrowserRouter([
       { index: true, element: <Accueil /> },
       { path: 'decouvrir', element: <Accueil /> },
       { path: 'tarifs', element: <TarifsPage /> },
+      { path: 'securite', element: <SecuritePage /> },
       { path: 'docs', element: <DocsPage /> },
       { path: 'docs/:page', element: <DocsPage /> },
       { path: 'demande', element: <DemandePage /> },
