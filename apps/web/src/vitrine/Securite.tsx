@@ -10,7 +10,8 @@ import { spec } from '@ibconsole/shared';
 import * as contenu from '../custom/vitrine';
 
 /** Points propres au produit (ex. dossiers médicaux), rédigés dans custom/vitrine.ts : vitrine.securite. */
-const propres = (contenu.vitrine as { securite?: readonly string[] }).securite ?? [];
+// Lu à l'affichage (pas au chargement du module) : custom/vitrine peut importer ce fichier.
+const propres = () => (contenu.vitrine as { securite?: readonly string[] } | undefined)?.securite ?? [];
 
 const LOI = 'loi n° 2024/017 du 23 décembre 2024 relative à la protection des données à caractère personnel au Cameroun';
 const REFERENTIELS = 'OWASP, NIST, ISO/IEC 27001 et CIS';
@@ -84,7 +85,8 @@ const BLOCS: { titre: string; points: string[] }[] = [
 /** Page /securite. */
 export function SecuritePage() {
   useEffect(() => { document.title = `Sécurité et conformité · ${spec.name}`; }, []);
-  const blocs = propres.length ? [{ titre: `Spécifique à ${spec.name}`, points: [...propres] }, ...BLOCS] : BLOCS;
+  const p = propres();
+  const blocs = p.length ? [{ titre: `Spécifique à ${spec.name}`, points: [...p] }, ...BLOCS] : BLOCS;
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 md:px-8 md:py-16">
       <p className="text-sm font-semibold text-teal-600">Sécurité et conformité</p>
