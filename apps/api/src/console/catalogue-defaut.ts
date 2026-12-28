@@ -417,7 +417,7 @@ export const CATALOGUE_DEFAUT = [
     "secteur": "Pressings et blanchisseries",
     "accroche": "Dépôts, tickets, retraits et WhatsApp pour les pressings multi-boutiques.",
     "adresse": "https://massco.ibtech.click",
-    "apiUrl": null,
+    "apiUrl": "https://pressing-demo.onrender.com",
     "statut": "PRIVE",
     "multiStructure": false,
     "ordre": 21,
