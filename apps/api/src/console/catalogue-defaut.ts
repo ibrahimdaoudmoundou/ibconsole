@@ -448,12 +448,12 @@ export const CATALOGUE_DEFAUT = [
     ]
   },
 {
-    "code": "agri",
+    "code": "ibagri",
     "nom": "Plateforme agricole",
     "secteur": "Agriculture",
     "accroche": "Vitrine de l'exploitation et gestion de terrain (parcelles, récoltes, ventes).",
     "adresse": "https://agri.ibtech.click",
-    "apiUrl": null,
+    "apiUrl": "https://agri-demo-rr4c.onrender.com",
     "statut": "PRIVE",
     "multiStructure": false,
     "ordre": 22,

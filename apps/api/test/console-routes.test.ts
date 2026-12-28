@@ -422,6 +422,7 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
     const trans = prods.find((p) => p.code === 'ibtrans')!;
     expect(trans).toMatchObject({ statut: 'PRIVE', apiUrl: null });
     expect(prods.filter((p) => p.statut === 'PRIVE')).toHaveLength(10);
+    expect(prods.find((p) => p.code === 'ibagri')?.apiUrl).toBe('https://agri-demo-rr4c.onrender.com'); // protocole complet, comme les 11 produits
     expect(((await request(app).get('/api/public/catalogue')).body as { code: string }[]).some((p) => p.code === 'ibtrans')).toBe(false);
     const formules = (await request(app).get('/api/e/Formule?pageSize=200').set(h('ibrahim', true))).body.data as { id: string; code: string; produitId: string }[];
     const pro = formules.find((f) => f.produitId === trans.id && f.code === 'PRO')!;
