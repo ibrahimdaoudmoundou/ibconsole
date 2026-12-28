@@ -14,7 +14,7 @@ import { EspaceClient, Essai } from '../console/EspaceClient';
 import { Assistance } from '../console/Assistance';
 import { DemandesEssai } from '../console/DemandesEssai';
 import { Coquille as CoquilleConsole } from '../console/Coquille';
-import { NouvelAbonnement, PanneauAbonnement, PanneauClient, PanneauCommunication, PanneauDemande, PanneauFacture, PanneauLicence } from '../console/Gestes';
+import { NouvelAbonnement, PanneauAbonnement, PanneauClient, PanneauCommunication, PanneauDemande, PanneauFacture, PanneauLicence, PanneauProduit } from '../console/Gestes';
 
 /** `roles` : rôles qui voient le lien (absent = tous). */
 export interface NavItem { module: string; to: string; label: string; labelEn: string; roles?: string[] }
@@ -47,6 +47,7 @@ export const entityPanels: Record<string, ComponentType<{ id: string; row: Row }
   Licence: PanneauLicence,
   Communication: PanneauCommunication,
   Facture: PanneauFacture,
+  Produit: PanneauProduit,
 };
 export const entityActions: Record<string, ComponentType> = {};
 

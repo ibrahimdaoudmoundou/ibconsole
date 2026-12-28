@@ -424,6 +424,15 @@ describe.skipIf(!base)('IBTech Console — parcours complet', () => {
     expect(prods.filter((p) => p.statut === 'PRIVE')).toHaveLength(10);
     expect(prods.find((p) => p.code === 'ibagri')?.apiUrl).toBe('https://agri-demo-rr4c.onrender.com'); // protocole complet, comme les 11 produits
     expect(((await request(app).get('/api/public/catalogue')).body as { code: string }[]).some((p) => p.code === 'ibtrans')).toBe(false);
+    // Clé de liaison : Direction seulement, journalisée, identique à celle attendue par l'assistance
+    expect((await request(app).get(`/api/cs/produits/${trans.id}/liaison`).set(h('carla', true))).status).toBe(403);
+    const liaison = await request(app).get(`/api/cs/produits/${trans.id}/liaison`).set(h('ibrahim', true)).expect(200);
+    expect(liaison.headers['cache-control']).toBe('no-store');
+    expect(liaison.body.variables).toMatchObject({ CONSOLE_PRODUIT: 'ibtrans', CONSOLE_URL: expect.any(String) });
+    expect(liaison.body.variables.CONSOLE_CLE).toMatch(/^[0-9a-f]{64}$/);
+    const etatInconnu = await request(app).get('/api/public/connecteur/etat?structure=inconnue').set({ Authorization: `Bearer ${liaison.body.variables.CONSOLE_CLE}`, 'X-Produit': 'ibtrans' });
+    expect(etatInconnu.status).toBe(200);
+    expect((await request(app).get('/api/public/connecteur/etat?structure=inconnue').set({ Authorization: 'Bearer mauvaise', 'X-Produit': 'ibtrans' })).status).toBe(401);
     const formules = (await request(app).get('/api/e/Formule?pageSize=200').set(h('ibrahim', true))).body.data as { id: string; code: string; produitId: string }[];
     const pro = formules.find((f) => f.produitId === trans.id && f.code === 'PRO')!;
     const client = await request(app).post('/api/e/Client').set(h('ibrahim', true)).send({ nom: 'Agence Test Voyages', type: 'AUTRE' });

@@ -162,3 +162,44 @@ export function PanneauFacture({ id, row }: { id: string; row: Row }) {
     </div>
   );
 }
+
+/**
+ * Clé de liaison d'une application connectée : réservée à la Direction, chaque affichage est journalisé.
+ * Le gérant copie les trois valeurs dans les variables d'environnement de l'hébergeur de l'application.
+ */
+export function PanneauProduit({ id, row }: { id: string; row: Row }) {
+  const [v, setV] = useState<Record<string, string> | null>(null);
+  const [copie, setCopie] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const afficher = async () => {
+    setErr(null);
+    try { const r = await api<{ variables: Record<string, string> }>(`/cs/produits/${id}/liaison`); setV(r.variables); } catch (x) { setErr(erreur(x)); }
+  };
+  const copier = async (nom: string, valeur: string) => {
+    try { await navigator.clipboard.writeText(valeur); setCopie(nom); setTimeout(() => setCopie(null), 2000); } catch { setErr('Copie impossible : sélectionnez la valeur et copiez-la à la main.'); }
+  };
+  return (
+    <div className="space-y-3">
+      <h3 className="font-semibold">Clé de liaison</h3>
+      <p className="text-sm text-ink-soft">
+        À coller dans les variables d'environnement de l'hébergeur de « {String(row.nom ?? row.code ?? '')} » (Vercel, Render…), puis redéployer.
+        Réservé à la Direction ; chaque affichage est inscrit au journal. Ne la transmettez jamais par message.
+      </p>
+      {!v ? (
+        <button type="button" className="btn-primary" onClick={() => void afficher()}>Afficher la clé de liaison</button>
+      ) : (
+        <dl className="space-y-2">
+          {Object.entries(v).map(([nom, valeur]) => (
+            <div key={nom} className="flex flex-wrap items-center gap-2">
+              <dt className="montant w-40 shrink-0 text-sm font-semibold">{nom}</dt>
+              <dd className="montant min-w-0 flex-1 select-all break-all rounded border border-line px-2 py-1 text-sm">{valeur}</dd>
+              <button type="button" className="btn-ghost" onClick={() => void copier(nom, valeur)}>{copie === nom ? 'Copié' : 'Copier'}</button>
+            </div>
+          ))}
+          <button type="button" className="btn-ghost" onClick={() => setV(null)}>Masquer</button>
+        </dl>
+      )}
+      {err && <p role="alert" className="text-sm text-danger">{err}</p>}
+    </div>
+  );
+}
