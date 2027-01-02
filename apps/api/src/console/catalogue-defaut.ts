@@ -734,5 +734,41 @@ export const CATALOGUE_DEFAUT = [
         "utilisateursMax": null
       }
     ]
+  },
+{
+    "code": "ibai",
+    "nom": "IBai",
+    "secteur": "Grand public",
+    "accroche": "Toutes les IA sur une seule planche : discussion, comparaison, images, dictée et agent pour les applications IBTech.",
+    "adresse": "https://ai.ibtech.click",
+    "apiUrl": "https://ibai-demo.onrender.com",
+    "statut": "EN_LIGNE",
+    "multiStructure": false,
+    "ordre": 12,
+    "prixLicence": 2500000,
+    "maintenanceAnnuelle": 500000,
+    "formules": [
+      {
+        "code": "ESSENTIEL",
+        "nom": "Essentiel",
+        "prixMensuel": 3000,
+        "prixAnnuel": 30000,
+        "utilisateursMax": 1
+      },
+      {
+        "code": "PRO",
+        "nom": "Pro",
+        "prixMensuel": 25000,
+        "prixAnnuel": 250000,
+        "utilisateursMax": 10
+      },
+      {
+        "code": "ENTREPRISE",
+        "nom": "Entreprise",
+        "prixMensuel": 75000,
+        "prixAnnuel": 750000,
+        "utilisateursMax": null
+      }
+    ]
   }
 ] as const;
